@@ -123,7 +123,9 @@ public sealed class TelemetryIngestionTests(TelemetryServiceFixture fixture) : I
             list => list.Count >= 2,
             Ct,
             because: "the first fix and the real move should reach the monolith");
-        positions.Select(p => p.Location.Lat).ShouldBe([40.9900, 40.9910]);
+        // Arrival order is not part of the contract: consumers run concurrently and Fleet orders positions by the
+        // device's timestamp (Vehicle.ReportLocation ignores older ones). So the test orders by DeviceTs too.
+        positions.OrderBy(p => p.DeviceTs).Select(p => p.Location.Lat).ShouldBe([40.9900, 40.9910]);
         positions.ShouldAllBe(p => !p.IsOnTrip && p.BatteryPct == 77);
     }
 
