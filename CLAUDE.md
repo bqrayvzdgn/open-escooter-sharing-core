@@ -1,10 +1,10 @@
-# CLAUDE.md — ScooterShare kodlama kuralları
+# CLAUDE.md — Open E-Scooter Sharing Core kodlama kuralları
 
 Bu dosya, bu repoda çalışan Claude'un (ve her katkıcının) uyması gereken kuralları içerir.
 Mimarinin tamamı için **[ARCHITECTURE.md](ARCHITECTURE.md)** okunmalıdır; o doküman tek doğruluk kaynağıdır.
 
 ## Proje özeti
-Elektrikli scooter paylaşımı için açık kaynak backend. .NET 10, modüler monolit (`Identity`, `Fleet`, `Zones`, `Rentals`, `Billing`, `Notifications`) + ayrı `Telemetry` servisi (MQTT) + `Simulator`. PostgreSQL/PostGIS, Redis, RabbitMQ (MassTransit 8.x), Mosquitto (MQTTnet), OpenTelemetry, Testcontainers.
+**Open E-Scooter Sharing Core** — elektrikli scooter paylaşımı için açık kaynak bir çekirdek: her operatörün ihtiyaç duyduğu backend domain'i; uygulamalar ve gerçek sağlayıcılar etrafına takılır (ARCHITECTURE.md K30). Kod hâlâ `ScooterShare` namespace'ini kullanır; `EScooterSharing`'e geçiş 4.2'den sonra ayrı PR. .NET 10, modüler monolit (`Identity`, `Fleet`, `Zones`, `Rentals`, `Billing`, `Notifications`) + ayrı `Telemetry` servisi (MQTT) + `Simulator`. PostgreSQL/PostGIS, Redis, RabbitMQ (MassTransit 8.x), Mosquitto (MQTTnet), OpenTelemetry, Testcontainers.
 
 ## Komutlar
 ```bash
