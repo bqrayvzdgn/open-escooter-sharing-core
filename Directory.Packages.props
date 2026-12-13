@@ -46,7 +46,7 @@
 
   <!-- Redis client (MIT). Stays on 2.x: AspNetCore.HealthChecks.Redis 9.0.0 is built against 2.x. -->
   <ItemGroup>
-    <PackageVersion Include="StackExchange.Redis" Version="2.13.23" />
+    <PackageVersion Include="StackExchange.Redis" Version="3.5.0" />
   </ItemGroup>
 
   <!-- MQTT client (MIT, .NET Foundation). Used only by the Telemetry service; the monolith never talks MQTT. -->
@@ -62,13 +62,13 @@
 
   <!-- Tests: xUnit v3 (Apache-2.0), Shouldly (BSD-3-Clause), Microsoft test SDK (MIT) -->
   <ItemGroup>
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
-    <PackageVersion Include="xunit.v3" Version="3.2.2" />
-    <PackageVersion Include="xunit.v3.extensibility.core" Version="3.2.2" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="xunit.v3.mtp-off" Version="4.0.4" />
+    <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.4" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
-    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
   </ItemGroup>
 
   <!-- Integration tests: Testcontainers (MIT), Respawn (Apache-2.0) -->
