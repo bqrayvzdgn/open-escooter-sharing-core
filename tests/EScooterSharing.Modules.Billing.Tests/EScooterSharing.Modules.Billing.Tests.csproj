@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Modules\Billing\EScooterSharing.Modules.Billing\EScooterSharing.Modules.Billing.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Starts the real API host in memory (WebApplicationFactory), so tests go through HTTP, auth and DI exactly like production. -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Bootstrapper\EScooterSharing.Api\EScooterSharing.Api.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Fleet\EScooterSharing.Modules.Fleet\EScooterSharing.Modules.Fleet.csproj" />
+    <ProjectReference Include="..\EScooterSharing.TestInfrastructure\EScooterSharing.TestInfrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

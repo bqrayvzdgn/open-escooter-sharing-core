@@ -7,7 +7,6 @@ and real payment or push providers plug in around it.
 
 It is built as a .NET 10 modular monolith (`Identity`, `Fleet`, `Zones`, `Rentals`, `Billing`,
 `Notifications`), a separate MQTT `Telemetry` service and a scooter `Simulator`.
-The code still uses the `ScooterShare` namespace; it moves to `EScooterSharing` in a dedicated rename PR.
 
 > Status: work in progress — milestone **M1 (core version)**.
 > The architecture (in Turkish) lives in [ARCHITECTURE.md](ARCHITECTURE.md); coding rules in [CLAUDE.md](CLAUDE.md).

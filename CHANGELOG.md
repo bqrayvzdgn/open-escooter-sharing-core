@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Code renamed from `ScooterShare` to `EScooterSharing`: namespaces, projects, folders, solution (`EScooterSharing.slnx`), Dockerfiles, OpenTelemetry names (`EScooterSharing.<Module>`), Postman collection. Infrastructure names `scootershare` → `escootersharing` (database, user, Compose project). Existing local data: run `docker compose -f deploy/docker-compose.yml down -v` once; Outbox rows and queued messages written under the old type names cannot be read after the rename.
+
 ### Fixed
 - Concurrent requests could exhaust PostgreSQL's `max_connections` (`53300 too many clients`, HTTP 500) because EF built one connection pool per provider configuration. Each process now uses one shared `NpgsqlDataSource` capped by `Postgres:MaxPoolSize` (ARCHITECTURE.md K32).
 

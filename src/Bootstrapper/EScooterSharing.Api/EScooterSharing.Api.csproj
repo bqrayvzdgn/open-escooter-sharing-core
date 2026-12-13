@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <UserSecretsId>escootersharing-api</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AspNetCore.HealthChecks.NpgSql" />
+    <PackageReference Include="AspNetCore.HealthChecks.Redis" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BuildingBlocks\EScooterSharing.BuildingBlocks.Infrastructure\EScooterSharing.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Fleet\EScooterSharing.Modules.Fleet\EScooterSharing.Modules.Fleet.csproj" />
+    <ProjectReference Include="..\..\Modules\Zones\EScooterSharing.Modules.Zones\EScooterSharing.Modules.Zones.csproj" />
+    <ProjectReference Include="..\..\Modules\Billing\EScooterSharing.Modules.Billing\EScooterSharing.Modules.Billing.csproj" />
+    <ProjectReference Include="..\..\Modules\Rentals\EScooterSharing.Modules.Rentals\EScooterSharing.Modules.Rentals.csproj" />
+    <ProjectReference Include="..\..\Modules\Identity\EScooterSharing.Modules.Identity\EScooterSharing.Modules.Identity.csproj" />
+  </ItemGroup>
+
+</Project>
