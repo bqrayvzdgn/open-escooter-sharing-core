@@ -24,7 +24,7 @@ namespace EScooterSharing.Modules.Rentals.IntegrationTests;
 /// </remarks>
 public sealed class RentalsApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    public const int VehicleCount = 60;
+    public const int VehicleCount = 100;
 
     /// <summary>Inside the Kadıköy service area only: rides may start here.</summary>
     public static readonly GeoPoint StartAllowed = new(41.0000, 29.0400);
@@ -121,6 +121,10 @@ public sealed class RentalsApiFixture : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("Zones:Seed:Enabled", "true");
         builder.UseSetting("Billing:Seed:Enabled", "true");
         builder.UseSetting("Billing:FakeProvider:Latency", "00:00:00");
+
+        // The longest allowed unlock timeout, so the hosted sweeper never fires on its own during a test: the unlock
+        // tests decide "now" themselves through UnlockTimeoutSweeper.SweepOnceAsync (K33).
+        builder.UseSetting("Rentals:UnlockTimeout", "00:05:00");
 
         builder.ConfigureTestServices(services =>
         {

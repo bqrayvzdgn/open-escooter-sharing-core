@@ -46,7 +46,7 @@ internal static class TestCards
     public const string Decline = "tok_decline";
 }
 
-internal sealed record RentalDto(Guid Id, Guid VehicleId, string Status, string Mode, long QuotedUnlockFeeMinor, long QuotedPerMinuteMinor, string Currency, DateTimeOffset? UnlockDeadline, string? FailureReason);
+internal sealed record RentalDto(Guid Id, Guid VehicleId, string Status, string Mode, long QuotedUnlockFeeMinor, long QuotedPerMinuteMinor, string Currency, DateTimeOffset? UnlockDeadline, string? FailureReason, DateTimeOffset? StartedAt);
 
 internal static class RentalsTestHelpers
 {
