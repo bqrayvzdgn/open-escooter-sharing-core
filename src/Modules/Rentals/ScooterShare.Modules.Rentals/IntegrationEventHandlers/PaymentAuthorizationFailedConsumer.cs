@@ -1,0 +1,55 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using ScooterShare.BuildingBlocks.Infrastructure.Messaging.Inbox;
+using ScooterShare.Modules.Billing.Contracts;
+using ScooterShare.Modules.Rentals.Contracts;
+using ScooterShare.Modules.Rentals.Domain;
+using ScooterShare.Modules.Rentals.Infrastructure;
+
+namespace ScooterShare.Modules.Rentals.IntegrationEventHandlers;
+
+/// <summary>
+/// Queue: <c>rentals.payment-authorization-failed</c>. Billing's answer to <c>RentalRequested</c>.
+/// </summary>
+/// <remarks>
+/// Twice the same message: the Inbox skips it. The same answer under a new event id: the rental has left
+/// <c>payment_pending</c>, the state machine refuses, nothing is sent again (one unlock command per rental).
+/// </remarks>
+internal sealed partial class PaymentAuthorizationFailedConsumer : IdempotentConsumer<PaymentAuthorizationFailed, RentalsDbContext>
+{
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger<PaymentAuthorizationFailedConsumer> _logger;
+
+    public PaymentAuthorizationFailedConsumer(RentalsDbContext dbContext, TimeProvider timeProvider, ILogger<PaymentAuthorizationFailedConsumer> logger)
+        : base(dbContext, timeProvider, logger)
+    {
+        _timeProvider = timeProvider;
+        _logger = logger;
+    }
+
+    protected override async Task HandleAsync(PaymentAuthorizationFailed message, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        var rentalId = new RentalId(message.RentalId);
+        var rental = await DbContext.Rentals.SingleOrDefaultAsync(r => r.Id == rentalId, cancellationToken);
+        if (rental is null)
+        {
+            LogUnknownRental(_logger, message.RentalId);
+            return;
+        }
+
+        var now = _timeProvider.GetUtcNow();
+        var result = rental.CancelPayment(message.Reason, now);
+        if (result.IsFailure)
+        {
+            LogIgnored(_logger, message.RentalId, rental.Status);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "PaymentAuthorizationFailed for unknown rental {RentalId} ignored")]
+    private static partial void LogUnknownRental(ILogger logger, Guid rentalId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "PaymentAuthorizationFailed for rental {RentalId} ignored: it is already {Status}")]
+    private static partial void LogIgnored(ILogger logger, Guid rentalId, RentalStatus status);
+}

@@ -115,3 +115,8 @@ Arayüzler: Swagger `:8080/swagger`, Aspire Dashboard `:18888`, RabbitMQ `:15672
 - Bir PR = yol haritasında bir adım. PR açıklamasında: ne yapıldı, nasıl test edildi, ARCHITECTURE.md'de değişen bir şey var mı.
 - Kod, yorumlar, commit mesajları ve README İngilizce; ARCHITECTURE.md ve CLAUDE.md Türkçe.
 - Sır (şifre, token, sertifika) commit edilmez; geliştirme değerleri `.env.example`'da, gerçek `.env` `.gitignore`'da.
+
+## Roadmap modu
+Kullanıcı "roadmap" yazdığında docs/ROADMAP.md dosyasını oku ve
+o oturumun geri kalanında oradaki "Claude Code için çalışma kuralları"na
+göre çalış. "roadmap" yazılmadıkça bu dosyayı dikkate alma.

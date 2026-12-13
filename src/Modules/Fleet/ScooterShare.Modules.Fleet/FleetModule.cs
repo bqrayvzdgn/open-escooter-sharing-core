@@ -9,6 +9,7 @@ using ScooterShare.BuildingBlocks.Infrastructure.Api;
 using ScooterShare.BuildingBlocks.Infrastructure.Messaging;
 using ScooterShare.BuildingBlocks.Infrastructure.Persistence;
 using ScooterShare.BuildingBlocks.Infrastructure.Redis;
+using ScooterShare.Modules.Fleet.Contracts;
 using ScooterShare.Modules.Fleet.Features.GetNearbyVehicles;
 using ScooterShare.Modules.Fleet.Infrastructure;
 using ScooterShare.Modules.Fleet.Infrastructure.Geo;
@@ -57,6 +58,7 @@ public static class FleetModule
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<FleetSeeder>();
+        services.AddScoped<IFleetModuleApi, FleetModuleApi>();
 
         services.AddScooterShareRedis(builder.Configuration);
         services.AddSingleton<FleetGeoIndex>();

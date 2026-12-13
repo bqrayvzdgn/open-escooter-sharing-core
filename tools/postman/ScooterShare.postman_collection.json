@@ -27,6 +27,18 @@
       "key": "vehicleTypeId",
       "value": "0193a8f2-0000-7000-8000-000000000001",
       "description": "Set by Vehicles / Nearby from the first vehicle; the sample zones apply to every type, so any UUID works."
+    },
+    {
+      "key": "vehicleId",
+      "value": ""
+    },
+    {
+      "key": "rentalId",
+      "value": ""
+    },
+    {
+      "key": "idempotencyKey",
+      "value": ""
     }
   ],
   "item": [
@@ -307,7 +319,7 @@
                   "  pm.expect(d).to.eql([...d].sort((a, b) => a - b));",
                   "});",
                   "const first = pm.response.json().vehicles[0];",
-                  "if (first) { pm.collectionVariables.set('vehicleTypeId', first.vehicleTypeId); }"
+                  "if (first) { pm.collectionVariables.set('vehicleTypeId', first.vehicleTypeId); pm.collectionVariables.set('vehicleId', first.id); }"
                 ]
               }
             }
@@ -900,6 +912,195 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('401 without a bearer token', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Rentals",
+      "description": "Renting a scooter (step 4.2). Order: Auth › Register/Login, Payment methods › Add card, Vehicles › Nearby (sets vehicleId), then these.",
+      "item": [
+        {
+          "name": "Rent vehicle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rentals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rentals"
+              ]
+            },
+            "description": "Rents {{vehicleId}} (set by Vehicles › Nearby). Needs a card (Payment methods › Add card). A new Idempotency-Key is generated for every send. 202 with status payment_pending; then poll 'Get rental' until unlock_pending (payment held, unlock sent) or cancelled. 409 rentals.vehicle_already_rented / rentals.user_has_open_rental, 422 rentals.ride_start_not_allowed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"vehicleId\": \"{{vehicleId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('accepted (202) as payment_pending', () => {",
+                  "  pm.response.to.have.status(202);",
+                  "  pm.expect(pm.response.json().status).to.eql('payment_pending');",
+                  "});",
+                  "pm.collectionVariables.set('rentalId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rent vehicle again (same Idempotency-Key)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rentals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rentals"
+              ]
+            },
+            "description": "Sends the previous request again with the same Idempotency-Key, like a double tap or a retry after a lost response: the first answer comes back and no second rental is created.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"vehicleId\": \"{{vehicleId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('the same rental is returned', () => {",
+                  "  pm.response.to.have.status(202);",
+                  "  pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('rentalId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get rental",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/rentals/{{rentalId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rentals",
+                "{{rentalId}}"
+              ]
+            },
+            "description": "The signed-in rider's rental. Poll after 'Rent vehicle': payment_pending → unlock_pending (or cancelled with failureReason). Another rider's rental answers 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('rental found', () => pm.response.to.have.status(200));",
+                  "pm.test('status is known', () => pm.expect(pm.response.json().status).to.be.oneOf(['payment_pending','unlock_pending','active','cancelled','unlock_failed']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rent vehicle without Idempotency-Key (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rentals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rentals"
+              ]
+            },
+            "description": "The Idempotency-Key header is required: without it the API refuses with 400 rentals.idempotency_key_required.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"vehicleId\": \"{{vehicleId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 idempotency_key_required', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().type).to.eql('rentals.idempotency_key_required');",
+                  "});"
                 ]
               }
             }
