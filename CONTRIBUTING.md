@@ -47,7 +47,7 @@ CI enforces strict quality and boundary checks (`TreatWarningsAsErrors` is enabl
 
 ## Pull Request Process
 
-1. Create a feature branch from `main` (e.g., `feat/rental-timeout` or `fix/mqtt-reconnect`).
+1. Create a feature branch from `dev` (e.g., `feat/rental-timeout` or `fix/mqtt-reconnect`) and open the PR against `dev`. `prod` only receives merges from `dev` when a release is ready.
 2. Keep each PR focused on a single concern or milestone step.
 3. Ensure `dotnet build --configuration Release` passes with zero warnings and all relevant unit, architecture, and integration tests pass.
 4. If you add a new NuGet package, document the reason and verify its license in the PR description.

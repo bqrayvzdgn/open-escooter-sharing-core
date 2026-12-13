@@ -111,7 +111,7 @@ Arayüzler: Swagger `:8080/swagger`, Aspire Dashboard `:18888`, RabbitMQ `:15672
 
 ## Git
 - Conventional Commits: `feat(rentals): add unlock timeout sweeper`, `fix(telemetry): ...`, `test`, `docs`, `chore`, `refactor`. Scope = modül adı.
-- Branch: `feat/<roadmap-no>-<kısa-ad>` (ör. `feat/4.3-unlock-timeout`).
+- Branch: `feat/<roadmap-no>-<kısa-ad>` (ör. `feat/4.3-unlock-timeout`), `dev`'den açılır; PR'lar `dev`'e. `prod` sadece `dev`'den sürüm birleşmesi alır (ARCHITECTURE.md K31).
 - Bir PR = yol haritasında bir adım. PR açıklamasında: ne yapıldı, nasıl test edildi, ARCHITECTURE.md'de değişen bir şey var mı.
 - Kod, yorumlar, commit mesajları ve README İngilizce; ARCHITECTURE.md ve CLAUDE.md Türkçe.
 - Sır (şifre, token, sertifika) commit edilmez; geliştirme değerleri `.env.example`'da, gerçek `.env` `.gitignore`'da.
