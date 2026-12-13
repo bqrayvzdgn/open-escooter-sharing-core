@@ -1,11 +1,32 @@
-# ScooterShare
+# Open E-Scooter Sharing Core
 
-An open-source backend for electric scooter sharing: a .NET 10 modular monolith
-(`Identity`, `Fleet`, `Zones`, `Rentals`, `Billing`, `Notifications`), a separate
-MQTT `Telemetry` service and a scooter `Simulator`.
+An open-source **e-scooter sharing core**: the backend domain every e-scooter sharing
+operator needs — vehicles and their MDS states, GBFS geofencing zones, rentals, pricing and
+payment pre-authorization, and device telemetry and commands over MQTT. Apps (rider, admin)
+and real payment or push providers plug in around it.
+
+It is built as a .NET 10 modular monolith (`Identity`, `Fleet`, `Zones`, `Rentals`, `Billing`,
+`Notifications`), a separate MQTT `Telemetry` service and a scooter `Simulator`.
+The code still uses the `ScooterShare` namespace; it moves to `EScooterSharing` in a dedicated rename PR.
 
 > Status: work in progress — milestone **M1 (core version)**.
 > The architecture (in Turkish) lives in [ARCHITECTURE.md](ARCHITECTURE.md); coding rules in [CLAUDE.md](CLAUDE.md).
+
+## What the core covers
+
+| Capability | Module | Status |
+|---|---|---|
+| Riders: registration, JWT + refresh tokens | `Identity` | Done |
+| Vehicles: registry, MDS state machine with history | `Fleet` | Done |
+| Devices: MQTT auth + ACLs, telemetry ingestion, commands with resend/expiry | `Telemetry` | Done |
+| Geofencing: GBFS `geofencing_zones` import, ride rules with GPS tolerance | `Zones` | Done |
+| Pricing and payment pre-authorization (fake provider) | `Billing` | Done |
+| Rentals: start, unlock, ride, end | `Rentals` | In progress |
+| Notifications (e-mail, push) | `Notifications` | Planned |
+
+**Outside the core (by design):** rider and admin apps (the core exposes an HTTP API + OpenAPI),
+a real payment provider (behind an interface; a fake is included), real push delivery, and
+multiple operators/cities (single operator; the data model does not block extending it).
 
 ## Stack
 
