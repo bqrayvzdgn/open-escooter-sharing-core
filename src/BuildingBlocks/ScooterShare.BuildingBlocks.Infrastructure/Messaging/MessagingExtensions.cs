@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 using ScooterShare.BuildingBlocks.Contracts;
 using ScooterShare.BuildingBlocks.Infrastructure.Messaging.Outbox;
@@ -94,8 +95,9 @@ public static class MessagingExtensions
 
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<DomainEventsToOutboxInterceptor>();
+        services.AddPostgresDataSource(connectionString);
         services.AddDbContext<TContext>((sp, options) => options
-            .UseNpgsql(connectionString, npgsql => configureNpgsql?.Invoke(npgsql))
+            .UseNpgsql(sp.GetRequiredService<NpgsqlDataSource>(), npgsql => configureNpgsql?.Invoke(npgsql))
             .AddInterceptors(sp.GetRequiredService<DomainEventsToOutboxInterceptor>()));
 
         services.AddScoped<OutboxPublisher<TContext>>();
