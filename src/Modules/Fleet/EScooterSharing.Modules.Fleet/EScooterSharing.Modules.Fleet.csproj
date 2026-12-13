@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Design-time only: lets `dotnet ef migrations add` work; PrivateAssets keeps it out of consumers. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\EScooterSharing.BuildingBlocks.Infrastructure\EScooterSharing.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\EScooterSharing.Modules.Fleet.Contracts\EScooterSharing.Modules.Fleet.Contracts.csproj" />
+    <!-- Position reports from the Telemetry service (VehiclePositionChanged); a .Contracts reference is allowed. -->
+    <ProjectReference Include="..\..\..\Services\EScooterSharing.Telemetry.Contracts\EScooterSharing.Telemetry.Contracts.csproj" />
+    <!-- Rental lifecycle events (VehicleReserved) move the vehicle through its MDS states. -->
+    <ProjectReference Include="..\..\Rentals\EScooterSharing.Modules.Rentals.Contracts\EScooterSharing.Modules.Rentals.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

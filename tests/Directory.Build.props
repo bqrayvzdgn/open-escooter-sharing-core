@@ -2,9 +2,9 @@
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
   <!-- Shared settings for every test project (xUnit v3 test projects are executables).
-       ScooterShare.TestInfrastructure is a plain library of fixtures/helpers, not a test project. -->
+       EScooterSharing.TestInfrastructure is a plain library of fixtures/helpers, not a test project. -->
   <PropertyGroup>
-    <IsSharedTestLibrary Condition="'$(MSBuildProjectName)' == 'ScooterShare.TestInfrastructure'">true</IsSharedTestLibrary>
+    <IsSharedTestLibrary Condition="'$(MSBuildProjectName)' == 'EScooterSharing.TestInfrastructure'">true</IsSharedTestLibrary>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(IsSharedTestLibrary)' != 'true'">

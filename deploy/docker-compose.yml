@@ -1,23 +1,23 @@
-# ScooterShare local environment.
+# EScooterSharing local environment.
 #   Infrastructure only:   docker compose -f deploy/docker-compose.yml up -d
 #   Everything + devices:  docker compose -f deploy/docker-compose.yml --profile demo up
 # Development credentials can be overridden in deploy/.env (see .env.example); the defaults are dev-only values.
-name: scootershare
+name: escootersharing
 
 services:
   postgres:
     image: postgis/postgis:17-3.5
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-scootershare}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-scootershare}
-      POSTGRES_DB: scootershare
+      POSTGRES_USER: ${POSTGRES_USER:-escootersharing}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-escootersharing}
+      POSTGRES_DB: escootersharing
     ports: ["5432:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
       # Runs once on an empty volume: PostGIS extension + separate telemetry database.
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/20_init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d scootershare"]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d escootersharing"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -34,8 +34,8 @@ services:
   rabbitmq:
     image: rabbitmq:4-management
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-scootershare}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-scootershare}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-escootersharing}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-escootersharing}
     ports: ["5672:5672", "15672:15672"]
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
@@ -83,13 +83,13 @@ services:
   api:
     build:
       context: ..
-      dockerfile: src/Bootstrapper/ScooterShare.Api/Dockerfile
+      dockerfile: src/Bootstrapper/EScooterSharing.Api/Dockerfile
     profiles: ["app", "demo"]
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=scootershare;Username=${POSTGRES_USER:-scootershare};Password=${POSTGRES_PASSWORD:-scootershare}
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=escootersharing;Username=${POSTGRES_USER:-escootersharing};Password=${POSTGRES_PASSWORD:-escootersharing}
       ConnectionStrings__Redis: redis:6379
-      ConnectionStrings__RabbitMq: amqp://${RABBITMQ_USER:-scootershare}:${RABBITMQ_PASSWORD:-scootershare}@rabbitmq:5672
+      ConnectionStrings__RabbitMq: amqp://${RABBITMQ_USER:-escootersharing}:${RABBITMQ_PASSWORD:-escootersharing}@rabbitmq:5672
       # Development default only; any real deployment must set its own secret (at least 32 characters).
       Auth__Jwt__SigningKey: ${JWT_SIGNING_KEY:-dev-only-signing-key-change-me-0123456789}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
@@ -102,13 +102,13 @@ services:
   telemetry:
     build:
       context: ..
-      dockerfile: src/Services/ScooterShare.Telemetry/Dockerfile
+      dockerfile: src/Services/EScooterSharing.Telemetry/Dockerfile
     profiles: ["app", "demo"]
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=telemetry;Username=${POSTGRES_USER:-scootershare};Password=${POSTGRES_PASSWORD:-scootershare}
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=telemetry;Username=${POSTGRES_USER:-escootersharing};Password=${POSTGRES_PASSWORD:-escootersharing}
       ConnectionStrings__Redis: redis:6379
-      ConnectionStrings__RabbitMq: amqp://${RABBITMQ_USER:-scootershare}:${RABBITMQ_PASSWORD:-scootershare}@rabbitmq:5672
+      ConnectionStrings__RabbitMq: amqp://${RABBITMQ_USER:-escootersharing}:${RABBITMQ_PASSWORD:-escootersharing}@rabbitmq:5672
       Mqtt__Host: mosquitto
       Mqtt__AdminPassword: ${MQTT_ADMIN_PASSWORD:-dev-only-mqtt-admin-password}
       Mqtt__ServicePassword: ${MQTT_TELEMETRY_PASSWORD:-dev-only-mqtt-telemetry-password}
@@ -127,7 +127,7 @@ services:
   simulator:
     build:
       context: ..
-      dockerfile: src/Tools/ScooterShare.Simulator/Dockerfile
+      dockerfile: src/Tools/EScooterSharing.Simulator/Dockerfile
     profiles: ["demo"]
     environment:
       ASPNETCORE_ENVIRONMENT: Development

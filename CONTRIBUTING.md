@@ -1,6 +1,6 @@
-# Contributing to ScooterShare
+# Contributing to EScooterSharing
 
-Thank you for your interest in contributing to **ScooterShare**!
+Thank you for your interest in contributing to **EScooterSharing**!
 
 Before you start, please read our [Code of Conduct](CODE_OF_CONDUCT.md).
 For architecture details and coding conventions, see [ARCHITECTURE.md](ARCHITECTURE.md) and [CLAUDE.md](CLAUDE.md) (both currently written in Turkish).
@@ -14,8 +14,8 @@ For architecture details and coding conventions, see [ARCHITECTURE.md](ARCHITECT
 
 1. **Fork and clone** the repository:
    ```bash
-   git clone https://github.com/<your-username>/ScooterShare.git
-   cd ScooterShare
+   git clone https://github.com/<your-username>/open-escooter-sharing-core.git
+   cd open-escooter-sharing-core
    ```
 
 2. **Copy the environment template** if running locally:

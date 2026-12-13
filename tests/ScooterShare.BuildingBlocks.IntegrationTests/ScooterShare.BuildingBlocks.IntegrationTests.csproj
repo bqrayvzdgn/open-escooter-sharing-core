@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-
-  <ItemGroup>
-    <ProjectReference Include="..\..\src\BuildingBlocks\ScooterShare.BuildingBlocks.Infrastructure\ScooterShare.BuildingBlocks.Infrastructure.csproj" />
-    <ProjectReference Include="..\ScooterShare.TestInfrastructure\ScooterShare.TestInfrastructure.csproj" />
-  </ItemGroup>
-
-</Project>
