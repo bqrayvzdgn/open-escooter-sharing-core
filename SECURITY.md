@@ -2,11 +2,11 @@
 
 ## Supported Versions
 
-ScooterShare is currently in active development toward milestone **M1 (core version)**. Security fixes are applied to the `main` branch.
+ScooterShare is currently in active development toward milestone **M1 (core version)**. Security fixes are applied to the `prod` branch.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| `main`  | :white_check_mark: |
+| `prod`  | :white_check_mark: |
 
 ## Reporting a Vulnerability
 
