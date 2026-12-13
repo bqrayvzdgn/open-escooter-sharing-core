@@ -48,6 +48,17 @@ internal sealed class RentalConfiguration : IEntityTypeConfiguration<Rental>
         });
         builder.Navigation(r => r.Commands).UsePropertyAccessMode(PropertyAccessMode.Field);
 
+        builder.OwnsMany(r => r.Events, events =>
+        {
+            events.ToTable("rental_events");
+            events.WithOwner().HasForeignKey("RentalId");
+            events.HasKey(e => e.Id);
+            events.Property(e => e.Id).ValueGeneratedNever();
+            events.Property(e => e.Type).HasMaxLength(RentalEvent.MaxTypeLength).IsRequired();
+            events.Property(e => e.Payload).HasColumnType("jsonb").IsRequired();
+        });
+        builder.Navigation(r => r.Events).UsePropertyAccessMode(PropertyAccessMode.Field);
+
         // xmin: an ack, the timeout sweeper and the rider may touch the same rental at once (4.3).
         builder.Property<uint>("xmin").IsRowVersion();
 

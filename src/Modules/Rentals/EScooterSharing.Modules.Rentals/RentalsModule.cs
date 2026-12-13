@@ -40,6 +40,11 @@ public static class RentalsModule
         services.AddDomainEventMapper<RentalRequestedMapper>();
         services.AddDomainEventMapper<UnlockRequestedMapper>();
         services.AddDomainEventMapper<VehicleReservedMapper>();
+        services.AddDomainEventMapper<TripStartedMapper>();
+        services.AddDomainEventMapper<RentalUnlockFailedMapper>();
+        services.AddDomainEventMapper<LockRequestedMapper>();
+        services.AddScoped<UnlockTimeoutSweeper>();
+        services.AddHostedService<UnlockTimeoutSweeperService>();
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<StartRentalHandler>();

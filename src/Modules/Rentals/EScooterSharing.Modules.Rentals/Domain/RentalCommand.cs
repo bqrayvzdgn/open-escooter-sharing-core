@@ -1,3 +1,5 @@
+using EScooterSharing.Telemetry.Contracts.Commands;
+
 namespace EScooterSharing.Modules.Rentals.Domain;
 
 internal enum RentalCommandStatus
@@ -40,4 +42,29 @@ internal sealed class RentalCommand
     public DateTimeOffset SentAt { get; private set; }
 
     public DateTimeOffset? AckedAt { get; private set; }
+
+    public bool IsUnlock => Type == DeviceCommandTypes.Unlock;
+
+    public bool IsLock => Type == DeviceCommandTypes.Lock;
+
+    /// <summary>The scooter carried it out. Also set late (after the rental failed): the answer is still a fact.</summary>
+    public void MarkAcked(DateTimeOffset at)
+    {
+        Status = RentalCommandStatus.Acked;
+        AckedAt = at;
+    }
+
+    public void MarkRejected(DateTimeOffset at)
+    {
+        Status = RentalCommandStatus.Rejected;
+        AckedAt = at;
+    }
+
+    public void MarkExpired()
+    {
+        if (Status == RentalCommandStatus.Sent)
+        {
+            Status = RentalCommandStatus.Expired;
+        }
+    }
 }

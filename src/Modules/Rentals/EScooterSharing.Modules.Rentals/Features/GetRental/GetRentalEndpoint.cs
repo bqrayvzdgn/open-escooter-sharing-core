@@ -35,8 +35,10 @@ internal sealed class GetRentalEndpoint : IEndpoint
             .WithSummary("Show one of the signed-in rider's rentals (poll this after POST /rentals)")
             .WithDescription("""
                 Requires "Authorization: Bearer <access token>". Another rider's rental answers 404.
-                Example response: {"id":"...","vehicleId":"...","status":"unlock_pending","mode":"instant","quotedUnlockFeeMinor":1000,
-                "quotedPerMinuteMinor":350,"currency":"TRY","requestedAt":"...","unlockDeadline":"...","failureReason":null}
+                Status: payment_pending → unlock_pending → active once the scooter confirms the unlock (startedAt is set);
+                unlock_failed (failureReason "timeout" or "rejected") without an ack before unlockDeadline; cancelled if the payment fails.
+                Example response: {"id":"...","vehicleId":"...","status":"active","mode":"instant","quotedUnlockFeeMinor":1000,
+                "quotedPerMinuteMinor":350,"currency":"TRY","requestedAt":"...","unlockDeadline":"...","failureReason":null,"startedAt":"..."}
                 """)
             .Produces<RentalResponse>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)

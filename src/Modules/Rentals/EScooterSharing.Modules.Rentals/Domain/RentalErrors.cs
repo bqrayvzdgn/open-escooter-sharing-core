@@ -35,6 +35,9 @@ internal static class RentalErrors
     public static readonly Error RentalNotFound = Error.NotFound(
         "rentals.rental_not_found", "There is no such rental.");
 
+    public static readonly Error UnknownCommand = Error.NotFound(
+        "rentals.unknown_command", "This rental did not send that command.");
+
     public static readonly Error InvalidTransition = Error.Conflict(
         "rentals.invalid_transition", "The rental cannot do that in its current status.");
 }

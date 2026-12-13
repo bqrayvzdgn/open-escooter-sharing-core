@@ -13,7 +13,8 @@ internal sealed record RentalResponse(
     string Currency,
     DateTimeOffset RequestedAt,
     DateTimeOffset? UnlockDeadline,
-    string? FailureReason)
+    string? FailureReason,
+    DateTimeOffset? StartedAt)
 {
     public static RentalResponse From(Rental rental)
     {
@@ -28,6 +29,7 @@ internal sealed record RentalResponse(
             rental.Currency,
             rental.RequestedAt,
             rental.UnlockDeadline,
-            rental.FailureReason);
+            rental.FailureReason,
+            rental.StartedAt);
     }
 }

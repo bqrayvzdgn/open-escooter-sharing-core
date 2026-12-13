@@ -1046,7 +1046,7 @@
                 "{{rentalId}}"
               ]
             },
-            "description": "The signed-in rider's rental. Poll after 'Rent vehicle': payment_pending → unlock_pending (or cancelled with failureReason). Another rider's rental answers 404."
+            "description": "The signed-in rider's rental. Poll after 'Rent vehicle': payment_pending → unlock_pending → active once the scooter confirms the unlock (startedAt is set). Without an ack before unlockDeadline it becomes unlock_failed (failureReason timeout or rejected); a failed payment gives cancelled. Another rider's rental answers 404."
           },
           "event": [
             {
@@ -1055,7 +1055,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('rental found', () => pm.response.to.have.status(200));",
-                  "pm.test('status is known', () => pm.expect(pm.response.json().status).to.be.oneOf(['payment_pending','unlock_pending','active','cancelled','unlock_failed']));"
+                  "pm.test('status is known', () => pm.expect(pm.response.json().status).to.be.oneOf(['payment_pending','unlock_pending','active','cancelled','unlock_failed']));",
+                  "pm.test('active rentals have startedAt', () => { const r = pm.response.json(); if (r.status === 'active') { pm.expect(r.startedAt).to.be.a('string'); } });"
                 ]
               }
             }

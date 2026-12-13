@@ -3,6 +3,7 @@ using EScooterSharing.BuildingBlocks.Contracts;
 using EScooterSharing.Modules.Billing.Contracts;
 using EScooterSharing.Modules.Fleet.Contracts;
 using EScooterSharing.Modules.Identity.Contracts;
+using EScooterSharing.Modules.Rentals.Contracts;
 using EScooterSharing.Modules.Rentals.Domain;
 using EScooterSharing.Telemetry.Contracts.Commands;
 
@@ -141,6 +142,173 @@ public sealed class RentalTests
         RentalStatuses.Open.ShouldBe(
             [RentalStatus.PaymentPending, RentalStatus.Reserved, RentalStatus.UnlockPending, RentalStatus.Active, RentalStatus.Ending],
             ignoreOrder: true);
+    }
+
+    [Fact]
+    public void ConfirmUnlock_WhenUnlockPending_StartsTheTripAndRaisesTripStarted()
+    {
+        // Arrange
+        var rental = PendingUnlock(out var unlockId);
+        var location = new GeoPoint(41.0, 29.0);
+        _time.Advance(TimeSpan.FromSeconds(3));
+        var now = _time.GetUtcNow();
+
+        // Act
+        var result = rental.ConfirmUnlock(unlockId, location, now);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        rental.Status.ShouldBe(RentalStatus.Active);
+        rental.StartedAt.ShouldBe(now);
+        rental.Commands.ShouldHaveSingleItem().Status.ShouldBe(RentalCommandStatus.Acked);
+        var started = rental.DomainEvents.ShouldHaveSingleItem().ShouldBeOfType<TripStartedDomainEvent>();
+        started.StartedAt.ShouldBe(now);
+        started.StartLocation.ShouldBe(location);
+        rental.Events[^1].Type.ShouldBe(RentalEventTypes.UnlockConfirmed);
+    }
+
+    [Fact]
+    public void ConfirmUnlock_WhenTheCommandIsNotThisRentals_ReturnsUnknownCommand()
+    {
+        // Arrange
+        var rental = PendingUnlock(out _);
+
+        // Act
+        var result = rental.ConfirmUnlock(Guid.CreateVersion7(), null, _time.GetUtcNow());
+
+        // Assert
+        result.Error.ShouldBe(RentalErrors.UnknownCommand);
+        rental.Status.ShouldBe(RentalStatus.UnlockPending);
+    }
+
+    [Fact]
+    public void ConfirmUnlock_WhenTheUnlockAlreadyFailed_IsRefusedAndStartsNothing()
+    {
+        // Arrange
+        var rental = PendingUnlock(out var unlockId);
+        rental.FailUnlock(RentalUnlockFailureReasons.Timeout, _time.GetUtcNow());
+        rental.DequeueDomainEvents();
+
+        // Act
+        var result = rental.ConfirmUnlock(unlockId, null, _time.GetUtcNow());
+
+        // Assert
+        result.Error.ShouldBe(RentalErrors.InvalidTransition);
+        rental.Status.ShouldBe(RentalStatus.UnlockFailed);
+        rental.DomainEvents.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void FailUnlock_WhenUnlockPending_ClosesTheRentalAndRaisesRentalUnlockFailed()
+    {
+        // Arrange
+        var rental = PendingUnlock(out _);
+        var now = _time.GetUtcNow();
+
+        // Act
+        var result = rental.FailUnlock(RentalUnlockFailureReasons.Timeout, now);
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        rental.Status.ShouldBe(RentalStatus.UnlockFailed);
+        rental.IsOpen.ShouldBeFalse();
+        rental.FailureReason.ShouldBe(RentalUnlockFailureReasons.Timeout);
+        rental.EndedAt.ShouldBe(now);
+        rental.Commands.ShouldHaveSingleItem().Status.ShouldBe(RentalCommandStatus.Expired);
+        rental.DomainEvents.ShouldHaveSingleItem().ShouldBeOfType<RentalUnlockFailedDomainEvent>().Reason.ShouldBe(RentalUnlockFailureReasons.Timeout);
+        rental.Events[^1].Type.ShouldBe(RentalEventTypes.UnlockFailed);
+    }
+
+    [Fact]
+    public void FailUnlock_WhenCalledTwice_SecondIsRefusedAndRaisesNothing()
+    {
+        // Arrange: the sweeper and DeviceCommandExpired both fail the same rental
+        var rental = PendingUnlock(out _);
+        rental.FailUnlock(RentalUnlockFailureReasons.Timeout, _time.GetUtcNow());
+        rental.DequeueDomainEvents();
+
+        // Act
+        var result = rental.FailUnlock(RentalUnlockFailureReasons.Timeout, _time.GetUtcNow());
+
+        // Assert
+        result.Error.ShouldBe(RentalErrors.InvalidTransition);
+        rental.DomainEvents.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void FailUnlock_WhenRejected_MarksTheUnlockRejected()
+    {
+        // Arrange
+        var rental = PendingUnlock(out _);
+
+        // Act
+        rental.FailUnlock(RentalUnlockFailureReasons.Rejected, _time.GetUtcNow());
+
+        // Assert
+        rental.FailureReason.ShouldBe(RentalUnlockFailureReasons.Rejected);
+        rental.Commands.ShouldHaveSingleItem().Status.ShouldBe(RentalCommandStatus.Rejected);
+    }
+
+    [Fact]
+    public void CompensateLateUnlock_WhenCalledTwice_SendsExactlyOneLock()
+    {
+        // Arrange
+        var rental = PendingUnlock(out var unlockId);
+        rental.FailUnlock(RentalUnlockFailureReasons.Timeout, _time.GetUtcNow());
+        rental.DequeueDomainEvents();
+        var now = _time.GetUtcNow();
+
+        // Act
+        var first = rental.CompensateLateUnlock(unlockId, now, TimeSpan.FromSeconds(30));
+        var second = rental.CompensateLateUnlock(unlockId, now, TimeSpan.FromSeconds(30));
+
+        // Assert
+        first.IsSuccess.ShouldBeTrue();
+        second.IsSuccess.ShouldBeTrue();
+        rental.Status.ShouldBe(RentalStatus.UnlockFailed);
+        rental.Commands.Count(c => c.Type == DeviceCommandTypes.Lock).ShouldBe(1);
+        var lockRequested = rental.DomainEvents.ShouldHaveSingleItem().ShouldBeOfType<LockRequestedDomainEvent>();
+        lockRequested.ExpiresAt.ShouldBe(now + TimeSpan.FromSeconds(30));
+        rental.Events.Count(e => e.Type == RentalEventTypes.LateUnlockCompensated).ShouldBe(1);
+    }
+
+    [Fact]
+    public void CompensateLateUnlock_WhenTheRentalIsActive_IsRefused()
+    {
+        // Arrange
+        var rental = PendingUnlock(out var unlockId);
+        rental.ConfirmUnlock(unlockId, null, _time.GetUtcNow());
+        rental.DequeueDomainEvents();
+
+        // Act
+        var result = rental.CompensateLateUnlock(unlockId, _time.GetUtcNow(), TimeSpan.FromSeconds(30));
+
+        // Assert
+        result.Error.ShouldBe(RentalErrors.InvalidTransition);
+        rental.DomainEvents.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Transitions_EachWriteOneAuditEvent()
+    {
+        // Arrange
+        var rental = PendingUnlock(out var unlockId);
+
+        // Act
+        rental.ConfirmUnlock(unlockId, null, _time.GetUtcNow());
+
+        // Assert
+        rental.Events.Select(e => e.Type).ShouldBe(
+            [RentalEventTypes.Requested, RentalEventTypes.PaymentConfirmed, RentalEventTypes.UnlockConfirmed]);
+    }
+
+    private Rental PendingUnlock(out Guid unlockCommandId)
+    {
+        var rental = NewRental();
+        rental.ConfirmPayment(_time.GetUtcNow(), UnlockTimeout);
+        rental.DequeueDomainEvents();
+        unlockCommandId = rental.Commands.Single().CommandId;
+        return rental;
     }
 
     private Rental NewRental() => Rental.Request(UserId.New(), new VehicleId(Guid.CreateVersion7()), Quote, _time.GetUtcNow());
