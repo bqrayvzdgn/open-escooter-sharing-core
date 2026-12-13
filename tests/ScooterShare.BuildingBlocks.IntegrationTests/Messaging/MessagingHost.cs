@@ -29,6 +29,7 @@ internal static class MessagingHost
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:RabbitMq"] = infrastructure.RabbitMqConnectionString,
+            ["Postgres:MaxPoolSize"] = "20",
             ["Messaging:Outbox:PollingInterval"] = "00:00:00.100",
             ["Messaging:Outbox:BatchSize"] = "50",
             ["Messaging:Outbox:MaxAttempts"] = "5",

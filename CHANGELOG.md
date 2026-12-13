@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Concurrent requests could exhaust PostgreSQL's `max_connections` (`53300 too many clients`, HTTP 500) because EF built one connection pool per provider configuration. Each process now uses one shared `NpgsqlDataSource` capped by `Postgres:MaxPoolSize` (ARCHITECTURE.md K32).
+
 ### Changed
 - Dependencies updated within .NET 10: StackExchange.Redis 3.5.0, xUnit v3 4.0.4 (via `xunit.v3.mtp-off`, so `dotnet test` keeps the VSTest runner and CI filters), xunit.runner.visualstudio 4.0.2, Microsoft.NET.Test.Sdk 18.13.0, Microsoft.Extensions.TimeProvider.Testing 11.1.0.
 
