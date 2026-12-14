@@ -16,7 +16,7 @@
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <!-- Pinned on purpose: Microsoft.IdentityModel.* (via JwtBearer) still pulls 10.0.2, which is affected by
          CVE-2026-128145 (GHSA-jhxf-6qff-p2jg). Remove once IdentityModel depends on a patched version. -->
-    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
   </ItemGroup>
 
   <!-- Health checks (Apache-2.0) -->
