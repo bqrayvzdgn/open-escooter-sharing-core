@@ -4,7 +4,7 @@ Bu dosya, bu repoda çalışan Claude'un (ve her katkıcının) uyması gereken 
 Mimarinin tamamı için **[ARCHITECTURE.md](ARCHITECTURE.md)** okunmalıdır; o doküman tek doğruluk kaynağıdır.
 
 ## Proje özeti
-**Open E-Scooter Sharing Core** — elektrikli scooter paylaşımı için açık kaynak bir çekirdek: her operatörün ihtiyaç duyduğu backend domain'i; uygulamalar ve gerçek sağlayıcılar etrafına takılır (ARCHITECTURE.md K30). Kod hâlâ `ScooterShare` namespace'ini kullanır; `EScooterSharing`'e geçiş 4.2'den sonra ayrı PR. .NET 10, modüler monolit (`Identity`, `Fleet`, `Zones`, `Rentals`, `Billing`, `Notifications`) + ayrı `Telemetry` servisi (MQTT) + `Simulator`. PostgreSQL/PostGIS, Redis, RabbitMQ (MassTransit 8.x), Mosquitto (MQTTnet), OpenTelemetry, Testcontainers.
+**Open E-Scooter Sharing Core** — elektrikli scooter paylaşımı için açık kaynak bir çekirdek: her operatörün ihtiyaç duyduğu backend domain'i; uygulamalar ve gerçek sağlayıcılar etrafına takılır (ARCHITECTURE.md K30). .NET 10, modüler monolit (`Identity`, `Fleet`, `Zones`, `Rentals`, `Billing`, `Notifications`) + ayrı `Telemetry` servisi (MQTT) + `Simulator`. PostgreSQL/PostGIS, Redis, RabbitMQ (MassTransit 8.x), Mosquitto (MQTTnet), OpenTelemetry, Testcontainers.
 
 ## Komutlar
 ```bash
@@ -14,7 +14,7 @@ dotnet build                                               # uyarısız geçmeli
 dotnet test                                                # Docker gerekir (Testcontainers)
 dotnet test --filter "Category!=EndToEnd"                  # hızlı döngü
 dotnet tool restore                                        # dotnet-ef yerel araç olarak sabitlenmiş (dotnet-tools.json)
-dotnet ef migrations add <Name> -p src/Modules/<M>/ScooterShare.Modules.<M> -c <M>DbContext -o Infrastructure/Migrations
+dotnet ef migrations add <Name> -p src/Modules/<M>/EScooterSharing.Modules.<M> -c <M>DbContext -o Infrastructure/Migrations
 ```
 EF üretilen migration sınıfını `public` bırakır; mimari test ("modülde tek public tip") bunu reddeder, o yüzden sınıfı `internal` yap.
 Arayüzler: Swagger `:8080/swagger`, Aspire Dashboard `:18888`, RabbitMQ `:15672`, Mailpit `:8025`.
@@ -30,7 +30,7 @@ Arayüzler: Swagger `:8080/swagger`, Aspire Dashboard `:18888`, RabbitMQ `:15672
 
 ## Mimari kurallar (ihlal = CI kırılır)
 - Bir modül yalnızca `BuildingBlocks.*` ve **diğer modüllerin `.Contracts` projelerine** referans verebilir. Başka bir modülün implementasyon projesine referans **yasak**.
-- `ScooterShare.Telemetry` monolitin hiçbir projesine referans vermez; sadece `BuildingBlocks` ve `Telemetry.Contracts`.
+- `EScooterSharing.Telemetry` monolitin hiçbir projesine referans vermez; sadece `BuildingBlocks` ve `Telemetry.Contracts`.
 - Modül içindeki her tip `internal`. Public olanlar: `.Contracts` içerikleri ve modül kayıt sınıfı (`FleetModule`).
 - Her modülün kendi `DbContext`'i ve kendi şeması var. Başka modülün şemasına **SQL ile bile** erişme. Şemalar arası FK yok, sadece ID.
 - Durum değiştiren modüller arası iletişim yalnızca integration event ile. Public arayüzler (`I<Module>ModuleApi`) sadece okuma içindir.
@@ -91,7 +91,7 @@ Arayüzler: Swagger `:8080/swagger`, Aspire Dashboard `:18888`, RabbitMQ `:15672
 - MQTTnet 5'te managed client yok; yeniden bağlanma mantığı `Mqtt/` klasöründe tek yerde.
 
 ## Gözlemlenebilirlik
-- Her modül/servis bir `ActivitySource` ve bir `Meter` tanımlar: isim `ScooterShare.<Module>`.
+- Her modül/servis bir `ActivitySource` ve bir `Meter` tanımlar: isim `EScooterSharing.<Module>`.
 - Metrik adları `<module>.<nesne>.<ölçüm>` (`rentals.unlock_ack_latency`), birimler UCUM (`ms`, `{message}`).
 - Loglama yapılandırılmış: `logger.LogInformation("Rental {RentalId} started", id)`. Şablonda string interpolation yasak. Sıcak yollar için `[LoggerMessage]` source generator.
 - PII loglanmaz: e-posta maskelenir, şifre/token asla.

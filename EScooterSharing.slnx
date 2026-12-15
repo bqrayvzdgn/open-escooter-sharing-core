@@ -1,0 +1,61 @@
+<Solution>
+  <Folder Name="/Bootstrapper/">
+    <Project Path="src/Bootstrapper/EScooterSharing.Api/EScooterSharing.Api.csproj" />
+  </Folder>
+  <Folder Name="/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/EScooterSharing.BuildingBlocks.Contracts/EScooterSharing.BuildingBlocks.Contracts.csproj" />
+    <Project Path="src/BuildingBlocks/EScooterSharing.BuildingBlocks.Domain/EScooterSharing.BuildingBlocks.Domain.csproj" />
+    <Project Path="src/BuildingBlocks/EScooterSharing.BuildingBlocks.Infrastructure/EScooterSharing.BuildingBlocks.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Identity/">
+    <Project Path="src/Modules/Identity/EScooterSharing.Modules.Identity.Contracts/EScooterSharing.Modules.Identity.Contracts.csproj" />
+    <Project Path="src/Modules/Identity/EScooterSharing.Modules.Identity/EScooterSharing.Modules.Identity.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Fleet/">
+    <Project Path="src/Modules/Fleet/EScooterSharing.Modules.Fleet.Contracts/EScooterSharing.Modules.Fleet.Contracts.csproj" />
+    <Project Path="src/Modules/Fleet/EScooterSharing.Modules.Fleet/EScooterSharing.Modules.Fleet.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Billing/">
+    <Project Path="src/Modules/Billing/EScooterSharing.Modules.Billing/EScooterSharing.Modules.Billing.csproj" />
+    <Project Path="src/Modules/Billing/EScooterSharing.Modules.Billing.Contracts/EScooterSharing.Modules.Billing.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Rentals/">
+    <Project Path="src/Modules/Rentals/EScooterSharing.Modules.Rentals/EScooterSharing.Modules.Rentals.csproj" />
+    <Project Path="src/Modules/Rentals/EScooterSharing.Modules.Rentals.Contracts/EScooterSharing.Modules.Rentals.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Zones/">
+    <Project Path="src/Modules/Zones/EScooterSharing.Modules.Zones/EScooterSharing.Modules.Zones.csproj" />
+    <Project Path="src/Modules/Zones/EScooterSharing.Modules.Zones.Contracts/EScooterSharing.Modules.Zones.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/Services/">
+    <Project Path="src/Services/EScooterSharing.Telemetry.Contracts/EScooterSharing.Telemetry.Contracts.csproj" />
+    <Project Path="src/Services/EScooterSharing.Telemetry/EScooterSharing.Telemetry.csproj" />
+  </Folder>
+  <Folder Name="/Tools/">
+    <Project Path="src/Tools/EScooterSharing.Simulator/EScooterSharing.Simulator.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EScooterSharing.ArchitectureTests/EScooterSharing.ArchitectureTests.csproj" />
+    <Project Path="tests/EScooterSharing.BuildingBlocks.IntegrationTests/EScooterSharing.BuildingBlocks.IntegrationTests.csproj" />
+    <Project Path="tests/EScooterSharing.BuildingBlocks.Tests/EScooterSharing.BuildingBlocks.Tests.csproj" />
+    <Project Path="tests/EScooterSharing.Modules.Billing.IntegrationTests/EScooterSharing.Modules.Billing.IntegrationTests.csproj" />
+    <Project Path="tests/EScooterSharing.Modules.Billing.Tests/EScooterSharing.Modules.Billing.Tests.csproj" />
+    <Project Path="tests/EScooterSharing.Modules.Fleet.IntegrationTests/EScooterSharing.Modules.Fleet.IntegrationTests.csproj" />
+    <Project Path="tests/EScooterSharing.Modules.Fleet.Tests/EScooterSharing.Modules.Fleet.Tests.csproj" />
+    <Project Path="tests/EScooterSharing.Modules.Identity.IntegrationTests/EScooterSharing.Modules.Identity.IntegrationTests.csproj" />
+    <Project Path="tests/EScooterSharing.Modules.Identity.Tests/EScooterSharing.Modules.Identity.Tests.csproj" />
+    <Project Path="tests/EScooterSharing.Modules.Rentals.IntegrationTests/EScooterSharing.Modules.Rentals.IntegrationTests.csproj" />
+    <Project Path="tests/EScooterSharing.Modules.Rentals.Tests/EScooterSharing.Modules.Rentals.Tests.csproj" />
+    <Project Path="tests/EScooterSharing.Modules.Zones.IntegrationTests/EScooterSharing.Modules.Zones.IntegrationTests.csproj" />
+    <Project Path="tests/EScooterSharing.Modules.Zones.Tests/EScooterSharing.Modules.Zones.Tests.csproj" />
+    <Project Path="tests/EScooterSharing.Simulator.Tests/EScooterSharing.Simulator.Tests.csproj" />
+    <Project Path="tests/EScooterSharing.Telemetry.IntegrationTests/EScooterSharing.Telemetry.IntegrationTests.csproj" />
+    <Project Path="tests/EScooterSharing.Telemetry.Tests/EScooterSharing.Telemetry.Tests.csproj" />
+    <Project Path="tests/EScooterSharing.TestInfrastructure/EScooterSharing.TestInfrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/ArchitectureFixtures/">
+    <Project Path="tests/ArchitectureFixtures/EScooterSharing.Modules.Alpha/EScooterSharing.Modules.Alpha.csproj" />
+    <Project Path="tests/ArchitectureFixtures/EScooterSharing.Modules.Beta/EScooterSharing.Modules.Beta.csproj" />
+    <Project Path="tests/ArchitectureFixtures/EScooterSharing.Modules.Beta.Contracts/EScooterSharing.Modules.Beta.Contracts.csproj" />
+  </Folder>
+</Solution>

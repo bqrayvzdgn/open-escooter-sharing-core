@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\BuildingBlocks\EScooterSharing.BuildingBlocks.Infrastructure\EScooterSharing.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\EScooterSharing.Modules.Beta.Contracts\EScooterSharing.Modules.Beta.Contracts.csproj" />
+    <!-- Violation 1: reference to another module's implementation project. -->
+    <ProjectReference Include="..\EScooterSharing.Modules.Beta\EScooterSharing.Modules.Beta.csproj" />
+  </ItemGroup>
+
+</Project>

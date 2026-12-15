@@ -4,7 +4,7 @@
 > Bu doküman projenin **tek doğruluk kaynağıdır**: bir karar değişirse önce burası güncellenir, sonra kod.
 
 **Durum:** Onaylandı. Şu anki hedef: M1 (Temel sürüm)
-**Kök namespace:** `ScooterShare`; 4.2 birleştikten sonra ayrı bir PR ile `EScooterSharing` olacak (K30)
+**Kök namespace:** `EScooterSharing` (K30; eski adı `ScooterShare`)
 
 ---
 
@@ -47,8 +47,8 @@ Bu tablo projenin ikinci pusulasıdır: bir adım, tablodaki en az bir satırı 
 
 | Alan | Projede nasıl kanıtlanır | Adımlar | Kanıt (test / dosya) | Durum |
 |---|---|---|---|---|
-| **Test** — xUnit, entegrasyon testi, Testcontainers | Birim testleri saf domain üzerinde; entegrasyon testleri gerçek PostgreSQL/RabbitMQ/Redis/Mosquitto konteynerleriyle; Respawn, `FakeTimeProvider`, kasıtlı ihlal testleri; CI'da kapsama raporu | 0.4, 0.5, 0.6, 1.4, 2.1, 2.2, 2.3, her adım, 6.5 | `OutboxInboxTests`, `FleetSeedTests`, `RuleSelfTests`, `NearbyVehiclesTests` (gerçek Redis konteyneri), `MqttAclTests` (gerçek Mosquitto konteyneri, repodaki `mosquitto.conf` ile), `SimulatorMessagesTests` (retained status, LWT, `FakeTimeProvider` ile periyodik rapor), `TelemetryIngestionTests` (dört gerçek konteyner birlikte: Mosquitto → PostgreSQL + Redis + RabbitMQ; kalıcı oturumdan yeniden teslim) | Kısmen |
-| **Mesajlaşma** — Outbox/Inbox, idempotency, yarış durumları | Kendi Outbox/Inbox'ımız (K4); `Idempotency-Key`; çift kiralama yarışı (K6); tekrar/sırasız MQTT; çok replikada `SKIP LOCKED` | 0.5, 2.4, 2.7, 4.1, 4.2, 7.5 | `OutboxInboxTests`, `PaymentAuthorizationTests` (aynı `RentalRequested` iki kez / farklı EventId ile → tek provizyon, sağlayıcıya idempotency anahtarı; eşzamanlı bırakmalarda `xmin` + anahtar → tek serbest bırakma), `DeviceCommandGatewayTests` (aynı komut iki kez gelir → bir kez teslim; kayıp ack → yeniden gönderme, cihazda tek çalışma; cevapsız komut → `DeviceCommandExpired`; `FOR UPDATE SKIP LOCKED` dispatcher), `DoubleRentalRaceTests` (50 paralel istek → tek kazanan, kısmi unique indeks + `23505` ayrıştırma; aynı `Idempotency-Key` ile 10 paralel istek → tek kiralama), `PaymentAnswerConsumerTests` (provizyon cevabı iki kez / yeni EventId ile / iptalden sonra → tek kilit açma komutu), `MqttDuplicateAndOrderingTests` | Kısmen |
+| **Test** — xUnit, entegrasyon testi, Testcontainers | Birim testleri saf domain üzerinde; entegrasyon testleri gerçek PostgreSQL/RabbitMQ/Redis/Mosquitto konteynerleriyle; Respawn, `FakeTimeProvider`, kasıtlı ihlal testleri; CI'da kapsama raporu | 0.4, 0.5, 0.6, 1.4, 2.1, 2.2, 2.3, her adım, 6.5 | `OutboxInboxTests`, `FleetSeedTests`, `RuleSelfTests`, `NearbyVehiclesTests` (gerçek Redis konteyneri), `MqttAclTests` (gerçek Mosquitto konteyneri, repodaki `mosquitto.conf` ile), `SimulatorMessagesTests` (retained status, LWT, `FakeTimeProvider` ile periyodik rapor), `TelemetryIngestionTests` (dört gerçek konteyner birlikte: Mosquitto → PostgreSQL + Redis + RabbitMQ; kalıcı oturumdan yeniden teslim), `UnlockTimeoutTests` (sweeper'a "şimdi" parametreyle verilir, bekleme yok — K33) | Kısmen |
+| **Mesajlaşma** — Outbox/Inbox, idempotency, yarış durumları | Kendi Outbox/Inbox'ımız (K4); `Idempotency-Key`; çift kiralama yarışı (K6); tekrar/sırasız MQTT; çok replikada `SKIP LOCKED` | 0.5, 2.4, 2.7, 4.1, 4.2, 4.3, 7.5 | `OutboxInboxTests`, `PaymentAuthorizationTests` (aynı `RentalRequested` iki kez / farklı EventId ile → tek provizyon, sağlayıcıya idempotency anahtarı; eşzamanlı bırakmalarda `xmin` + anahtar → tek serbest bırakma), `DeviceCommandGatewayTests` (aynı komut iki kez gelir → bir kez teslim; kayıp ack → yeniden gönderme, cihazda tek çalışma; cevapsız komut → `DeviceCommandExpired`; `FOR UPDATE SKIP LOCKED` dispatcher), `DoubleRentalRaceTests` (50 paralel istek → tek kazanan, kısmi unique indeks + `23505` ayrıştırma; aynı `Idempotency-Key` ile 10 paralel istek → tek kiralama), `PaymentAnswerConsumerTests` (provizyon cevabı iki kez / yeni EventId ile / iptalden sonra → tek kilit açma komutu), `UnlockTimeoutTests` (20 kiralamada ack ile 3 sweeper yarışı → her kiralamaya tek sonuç; geç ack iki kez → tek telafi `lock`), `MqttDuplicateAndOrderingTests` | Kısmen |
 | **Güvenlik** — JWT ve refresh token | JWT + refresh token rotasyonu ve yeniden kullanım tespiti (K12, K14); rol tabanlı yetki (sürücü/operatör), rate limiting; MQTT ACL; Kubernetes Secret | 1.1, 2.1, 5.3, 7.2 | Identity entegrasyon testleri, `MqttAclTests` (cihaz başka cihazın topic'ine yazınca `NotAuthorized`), `AuthorizationTests` | Kısmen |
 | **Veritabanı ve izleme** — performans, PostGIS, OpenTelemetry, yük testi | PostGIS bölge sorguları + GiST indeksi; partition'lı telemetri tablosu; `EXPLAIN ANALYZE` ile sorgu analizi; OTel trace/metrik (HTTP→RabbitMQ→MQTT); k6 yük testi ve önce/sonra ölçümleri; kümede Prometheus/Grafana/Loki/Tempo ile kalıcı izleme, dashboard ve alarmlar | 0.3, 1.4, 2.3, 3.1, 3.2, 5.2, 6.4, 7.6 | `NearbyVehiclesTests.GetNearby_WhenRedisIsUnreachable_FallsBackToPostGis` (PostGIS sorgusu + GiST indeksi), `ZoneEvaluationTests` (`geography` ile metre cinsinden tolerans çemberi `ST_Buffer`, `ST_Intersects`/`ST_Covers`/`ST_Intersection`; sınır ve çakışma durumları), `ZoneImportTests` (GBFS bölgeleri `geometry(MultiPolygon,4326)`'e; `ST_Covers` ile boylam/enlem sırası kontrolü; `EXPLAIN` planında GiST indeksi `ix_zones_geom`), `TelemetryIngestionTests` (günlük partition'lı `telemetry_points`, satırın gün partition'ına düştüğü `tableoid` ile doğrulanır; `telemetry.*` metrikleri), `docs/performance.md`, k6 betikleri, `deploy/observability/` (dashboard + alarm kuralları) | Kısmen |
 | **Mimari** — DDD | Modül = bounded context; aggregate, değer nesnesi, strongly-typed ID, domain event, durum makinesi aggregate içinde; `Result` ile iş kuralı | 0.4, 1.2, 1.3, 4.2–4.4 | `Vehicle`, `Rental`, `VehicleStateMachineTests` | Kısmen |
@@ -119,7 +119,7 @@ Bu dört teknoloji dokümanın ilerleyen bölümlerinde sık geçiyor. Kısa öz
 flowchart LR
     Client[İstemci / Swagger / k6] -->|HTTP + JWT| Api
 
-    subgraph Monolith[ScooterShare.Api — modüler monolit]
+    subgraph Monolith[EScooterSharing.Api — modüler monolit]
         Api[HTTP uç noktaları]
         Identity
         Fleet
@@ -129,12 +129,12 @@ flowchart LR
         Notifications
     end
 
-    subgraph Telemetry[ScooterShare.Telemetry — ayrı servis]
+    subgraph Telemetry[EScooterSharing.Telemetry — ayrı servis]
         Ingest[MQTT alım hattı]
         Gateway[Komut geçidi]
     end
 
-    Sim[ScooterShare.Simulator<br/>N sahte scooter] <-->|MQTT 5| Mosquitto[(Mosquitto)]
+    Sim[EScooterSharing.Simulator<br/>N sahte scooter] <-->|MQTT 5| Mosquitto[(Mosquitto)]
     Mosquitto <--> Ingest
     Gateway --> Mosquitto
 
@@ -169,7 +169,7 @@ Telemetri servisi kendi veritabanını (`telemetry`) kullanır. Aynı PostgreSQL
    - **Public arayüz** (`IFleetModuleApi` gibi), sadece senkron **okuma** veya küçük, idempotent işlemler için
 3. Modül içindeki her şey `internal`'dır. Dışarıya açılan tek giriş noktası `AddFleetModule()` / `MapFleetEndpoints()` gibi kayıt metodlarıdır.
 4. Durum değiştiren modüller arası etkileşim **event** ile olur ve **Outbox** üzerinden yayınlanır.
-5. Bu kurallar `ScooterShare.ArchitectureTests` içinde NetArchTest ile test edilir; ihlal CI'ı kırar.
+5. Bu kurallar `EScooterSharing.ArchitectureTests` içinde NetArchTest ile test edilir; ihlal CI'ı kırar.
 
 ### Modüller
 
@@ -289,7 +289,7 @@ Tüm eventler ilgili modülün `.Contracts` projesindedir, `IIntegrationEvent`'t
 | Rentals | `RentalRequested` | RentalId, UserId, VehicleId, PricingPlanId | Billing (ön provizyon) |
 | Rentals | `VehicleReserved` | RentalId, VehicleId, ExpiresAt | Fleet (→ `reserved`) |
 | Rentals | `ReservationReleased` | RentalId, VehicleId, Reason | Fleet (→ `available`), Billing (provizyonu bırak) |
-| Rentals | `TripStarted` | RentalId, VehicleId, UserId, StartedAt, StartLocation | Fleet (→ `on_trip`), Notifications |
+| Rentals | `TripStarted` | RentalId, VehicleId, UserId, StartedAt, StartLocation (null olabilir: ack konum taşımaz, Fleet'in son bilinen konumu) | Fleet (→ `on_trip`), Notifications |
 | Rentals | `TripEnded` | RentalId, VehicleId, UserId, StartedAt, EndedAt, EndLocation, EndedOffline | Fleet (→ `available`), Billing (tahsilat), Notifications |
 | Rentals | `RentalUnlockFailed` | RentalId, VehicleId, Reason (`timeout`/`rejected`) | Fleet (→ `available`), Billing (provizyonu bırak), Notifications |
 | Billing | `PaymentAuthorized` | RentalId, AuthorizationId, AmountMinor, Currency | Rentals (kilit açmaya devam) |
@@ -312,13 +312,13 @@ Telemetri servisi monolite **ham** telemetri göndermez. `VehiclePositionChanged
 Sadece kullanıcı isteği sırasında anında cevap gereken **okuma** işlemleri için:
 
 ```csharp
-// ScooterShare.Modules.Fleet.Contracts
+// EScooterSharing.Modules.Fleet.Contracts
 public interface IFleetModuleApi
 {
     Task<VehicleSnapshot?> GetVehicleAsync(VehicleId id, CancellationToken ct);
 }
 
-// ScooterShare.Modules.Zones.Contracts
+// EScooterSharing.Modules.Zones.Contracts
 public interface IZonesModuleApi
 {
     Task<ZoneRuleEvaluation> EvaluateAsync(GeoPoint point, double accuracyM,
@@ -328,7 +328,7 @@ public interface IZonesModuleApi
 // MaximumSpeedKph?, StationParking, Source (zone | global | not_configured), ZoneId?, ZoneName?, EndToleranceM.
 // Negatif/NaN accuracyM çağıranın hatasıdır → ArgumentOutOfRangeException (HTTP ucu önce 400 döner).
 
-// ScooterShare.Modules.Billing.Contracts
+// EScooterSharing.Modules.Billing.Contracts
 public interface IBillingModuleApi
 {
     Task<PriceQuote?> GetQuoteAsync(VehicleTypeId type, CancellationToken ct);   // null = plan yok, kiralanamaz
@@ -458,12 +458,14 @@ CREATE UNIQUE INDEX ux_rentals_open_user
 4. **Rentals zaman aşımının sahibidir:** `rentals.rentals.unlock_deadline` sütunu. `UnlockTimeoutSweeper` (hosted service) her saniye şunu çalıştırır:
    ```sql
    SELECT id FROM rentals.rentals
-   WHERE status = 'unlock_pending' AND unlock_deadline < now()
-   FOR UPDATE SKIP LOCKED LIMIT 50;
+   WHERE status = 'unlock_pending' AND unlock_deadline < @now   -- @now = TimeProvider (K33)
+   ORDER BY unlock_deadline
+   LIMIT @batch                                                 -- Rentals:UnlockSweepBatchSize (50)
+   FOR UPDATE SKIP LOCKED;
    ```
    Süresi geçenler `UnlockFailed` olur → `RentalUnlockFailed` (Fleet aracı `available`'a döndürür, Billing provizyonu bırakır, kullanıcıya bildirim gider). Veritabanı tabanlı zaman aşımı, RabbitMQ'nun delayed-message eklentisine ya da ayrı bir scheduler'a gerek bırakmaz ve uygulama yeniden başlasa bile kaybolmaz.
-5. **Ack ile timeout aynı anda gelirse:** Ack tüketicisi ve sweeper aynı satırı güncellemeye çalışır. `Rental` aggregate'i PostgreSQL `xmin` sütunu ile **optimistic concurrency** kullanır; kaybeden taraf `DbUpdateConcurrencyException` alır, satırı yeniden okur ve yeni duruma göre karar verir. Kural: durum makinesi sadece `UnlockPending`'den çıkışa izin verir, ikinci geçiş no-op'tur.
-6. **Geç gelen ack (cihaz aslında açtı):** Kiralama `UnlockFailed` iken `DeviceCommandAcknowledged(unlock, ok)` gelirse araç açık ve sahipsiz demektir. Rentals hemen telafi olarak `lock` komutu gönderir ve olayı `rental_events` tablosuna yazar. Ücret alınmaz.
+5. **Ack ile timeout aynı anda gelirse:** Ack tüketicisi ve sweeper aynı satırı güncellemeye çalışır. `Rental` aggregate'i PostgreSQL `xmin` sütunu ile **optimistic concurrency** kullanır; kaybeden taraf `DbUpdateConcurrencyException` alır, satırı yeniden okur ve yeni duruma göre karar verir. Kural: durum makinesi sadece `UnlockPending`'den çıkışa izin verir, ikinci geçiş no-op'tur. (4.3'te netleşti, K33: tüketici kaybederse transaction'ı — Inbox satırı dahil — geri alınır ve MassTransit yeniden dener; yeniden denemede `unlock_failed` görür ve telafi yoluna girer. Sweeper ack'in kilitlediği satırı `SKIP LOCKED` ile atlar; iki taraf kilitleri ters sırada alıp deadlock olursa sweeper o turu bırakır, bir sonraki tur yeniden okur. `DeviceCommandExpired` da kiralamayı `timeout` ile düşürür; sweeper ile hangisi önce gelirse o kazanır.)
+6. **Geç gelen ack (cihaz aslında açtı):** Kiralama `UnlockFailed` iken `DeviceCommandAcknowledged(unlock, ok)` gelirse araç açık ve sahipsiz demektir. Rentals hemen telafi olarak `lock` komutu gönderir ve olayı `rental_events` tablosuna yazar. Ücret alınmaz. Telafi **bir kez** gider: `compensated_at` kiralama satırını değiştirdiği için aynı anda gelen iki geç ack'ten birini `xmin` düşürür, yeniden denemede `compensated_at` dolu görülür (K33).
 
 ```mermaid
 sequenceDiagram
@@ -602,12 +604,12 @@ rentals            (id PK, user_id, vehicle_id, status, mode 'reserve'|'instant'
                     requested_at, reserved_until NULL, unlock_requested_at NULL, unlock_deadline NULL,
                     started_at NULL, end_requested_at NULL, ended_at NULL, ended_offline bool,
                     start_location geometry(Point,4326) NULL, end_location geometry(Point,4326) NULL,
-                    failure_reason NULL, xmin [concurrency])
+                    failure_reason NULL, compensated_at NULL, xmin [concurrency])
                    + ux_rentals_open_vehicle, ux_rentals_open_user (kısmi unique indeksler)
                    + ix_rentals_unlock_deadline (status='unlock_pending' kısmi indeks)
 rental_commands    (command_id PK, rental_id, type, status 'sent'|'acked'|'rejected'|'expired',
                     sent_at, acked_at NULL)
-rental_events      (id PK, rental_id, type, payload jsonb, occurred_at)      -- denetim izi (4.3'te)
+rental_events      (id PK, rental_id, type, payload jsonb, occurred_at)      -- denetim izi (4.3): her durum geçişi ve telafi bir satır
 idempotency_keys   (user_id, key, request_hash, response_status, response_body jsonb, created_at,
                     PK(user_id, key))
 ```
@@ -778,7 +780,7 @@ Neden MassTransit'in hazır EF outbox'ı değil: bkz. [K4](#19-kararlar-ve-ödü
 
 ## 14. Gözlemlenebilirlik (OpenTelemetry)
 
-- **Trace:** ASP.NET Core, HttpClient, EF Core/Npgsql, MassTransit, StackExchange.Redis için hazır enstrümantasyon. MQTT için kendi `ActivitySource`'umuz (`ScooterShare.Telemetry.Mqtt`); `traceparent` MQTT 5 user property ile taşınır. Outbox mesajı `trace_parent` saklar, böylece trace transaction sınırını aşar.
+- **Trace:** ASP.NET Core, HttpClient, EF Core/Npgsql, MassTransit, StackExchange.Redis için hazır enstrümantasyon. MQTT için kendi `ActivitySource`'umuz (`EScooterSharing.Telemetry.Mqtt`); `traceparent` MQTT 5 user property ile taşınır. Outbox mesajı `trace_parent` saklar, böylece trace transaction sınırını aşar.
 - **Metrik** (`Meter` başına modül):
   - `rentals.started`, `rentals.unlock_failed{reason}`, `rentals.unlock_ack_latency` (histogram)
   - `telemetry.mqtt.messages{topic}`, `duplicates_total`, `out_of_order_total`, `invalid_total`, `backfilled_total`
@@ -813,12 +815,12 @@ Testcontainers konteynerleri **test koleksiyonu başına bir kez** başlatılır
 ## 16. Klasör yapısı
 
 ```
-ScooterShare/
+EScooterSharing/
 ├── ARCHITECTURE.md
 ├── CLAUDE.md
 ├── README.md                      # İngilizce; demo, diyagramlar, zor problemlere linkler
 ├── LICENSE                        # MIT
-├── ScooterShare.slnx
+├── EScooterSharing.slnx
 ├── global.json                    # SDK sürümü sabit
 ├── Directory.Build.props          # nullable, warnings-as-errors, analyzers
 ├── Directory.Packages.props       # merkezi paket sürümleri
@@ -835,20 +837,20 @@ ScooterShare/
 │
 ├── src/
 │   ├── Bootstrapper/
-│   │   └── ScooterShare.Api/          # Program.cs: modülleri kaydeder, host
+│   │   └── EScooterSharing.Api/          # Program.cs: modülleri kaydeder, host
 │   │
 │   ├── BuildingBlocks/
-│   │   ├── ScooterShare.BuildingBlocks.Domain/          # Entity, AggregateRoot, DomainEvent, Result, strongly-typed ID
-│   │   ├── ScooterShare.BuildingBlocks.Contracts/       # IIntegrationEvent, ortak değer tipleri (GeoPoint, Money)
-│   │   └── ScooterShare.BuildingBlocks.Infrastructure/  # Outbox, Inbox, MassTransit, EF konvansiyonları, OTel, auth
+│   │   ├── EScooterSharing.BuildingBlocks.Domain/          # Entity, AggregateRoot, DomainEvent, Result, strongly-typed ID
+│   │   ├── EScooterSharing.BuildingBlocks.Contracts/       # IIntegrationEvent, ortak değer tipleri (GeoPoint, Money)
+│   │   └── EScooterSharing.BuildingBlocks.Infrastructure/  # Outbox, Inbox, MassTransit, EF konvansiyonları, OTel, auth
 │   │
 │   ├── Modules/
 │   │   ├── Identity/
-│   │   │   ├── ScooterShare.Modules.Identity.Contracts/
-│   │   │   └── ScooterShare.Modules.Identity/
+│   │   │   ├── EScooterSharing.Modules.Identity.Contracts/
+│   │   │   └── EScooterSharing.Modules.Identity/
 │   │   ├── Fleet/
-│   │   │   ├── ScooterShare.Modules.Fleet.Contracts/
-│   │   │   └── ScooterShare.Modules.Fleet/
+│   │   │   ├── EScooterSharing.Modules.Fleet.Contracts/
+│   │   │   └── EScooterSharing.Modules.Fleet/
 │   │   │       ├── Domain/            # Vehicle, VehicleState (MDS), durum makinesi
 │   │   │       ├── Features/          # dikey dilimler: RegisterVehicle/, GetNearbyVehicles/ ...
 │   │   │       │   └── GetNearbyVehicles/
@@ -860,8 +862,8 @@ ScooterShare/
 │   │   │       ├── FleetModuleApi.cs  # IFleetModuleApi implementasyonu (internal)
 │   │   │       └── FleetModule.cs     # AddFleetModule / MapFleetEndpoints (tek public tip)
 │   │   ├── Zones/
-│   │   │   ├── ScooterShare.Modules.Zones.Contracts/  # IZonesModuleApi, ZoneRuleEvaluation
-│   │   │   └── ScooterShare.Modules.Zones/
+│   │   │   ├── EScooterSharing.Modules.Zones.Contracts/  # IZonesModuleApi, ZoneRuleEvaluation
+│   │   │   └── EScooterSharing.Modules.Zones/
 │   │   │       ├── Domain/        # Zone, ZoneRule, GlobalRule, GeofencingRule, ZoneRuleResolver (NTS tipi yok)
 │   │   │       ├── Evaluation/    # ZoneEvaluator (IZonesModuleApi), ZonesEvaluationOptions
 │   │   │       ├── Features/EvaluateZone/  # GET /zones/evaluate
@@ -870,16 +872,16 @@ ScooterShare/
 │   │   │       ├── Seeding/       # kadikoy-geofencing-zones.json (gömülü kaynak), ZonesSeedService
 │   │   │       └── ZonesModule.cs
 │   │   ├── Rentals/
-│   │   │   ├── ScooterShare.Modules.Rentals.Contracts/  # RentalId, RentalRequested, VehicleReserved, RentalUnlockFailed, ReservationReleased
-│   │   │   └── ScooterShare.Modules.Rentals/
-│   │   │       ├── Domain/        # Rental (durum makinesi §8.1), RentalCommand, IdempotencyKey, RentalErrors
+│   │   │   ├── EScooterSharing.Modules.Rentals.Contracts/  # RentalId, RentalRequested, VehicleReserved, TripStarted, RentalUnlockFailed, ReservationReleased
+│   │   │   └── EScooterSharing.Modules.Rentals/
+│   │   │       ├── Domain/        # Rental (durum makinesi §8.1), RentalCommand, RentalEvent (denetim izi), IdempotencyKey, RentalErrors
 │   │   │       ├── Features/      # StartRental (POST /rentals), GetRental (GET /rentals/{id})
-│   │   │       ├── IntegrationEventHandlers/  # PaymentAuthorized, PaymentAuthorizationFailed
-│   │   │       ├── Infrastructure/ # RentalsDbContext, kısmi unique indeksler, event mapper'lar, Migrations/
+│   │   │       ├── IntegrationEventHandlers/  # PaymentAuthorized, PaymentAuthorizationFailed, DeviceCommandAcknowledged, DeviceCommandExpired
+│   │   │       ├── Infrastructure/ # RentalsDbContext, kısmi unique indeksler, event mapper'lar, UnlockTimeoutSweeper, Migrations/
 │   │   │       └── RentalsModule.cs, RentalsOptions.cs
 │   │   ├── Billing/
-│   │   │   ├── ScooterShare.Modules.Billing.Contracts/  # IBillingModuleApi, PriceQuote, PaymentAuthorized(/Failed)
-│   │   │   └── ScooterShare.Modules.Billing/
+│   │   │   ├── EScooterSharing.Modules.Billing.Contracts/  # IBillingModuleApi, PriceQuote, PaymentAuthorized(/Failed)
+│   │   │   └── EScooterSharing.Modules.Billing/
 │   │   │       ├── Domain/        # PricingPlan, Customer, PaymentMethod, Payment (durum makinesi)
 │   │   │       ├── Payments/      # IPaymentProvider, FakePaymentProvider (sistem sınırı)
 │   │   │       ├── IntegrationEventHandlers/  # UserRegistered, RentalRequested, RentalUnlockFailed, ReservationReleased
@@ -889,7 +891,7 @@ ScooterShare/
 │   │   └── Notifications/ (aynı yapı)
 │   │
 │   ├── Services/
-│   │   ├── ScooterShare.Telemetry/              # Worker + küçük HTTP API (rota sorgusu, sağlık)
+│   │   ├── EScooterSharing.Telemetry/              # Worker + küçük HTTP API (rota sorgusu, sağlık)
 │   │   │   ├── Features/                        # küçük HTTP API: ListDevices/ (simülatör için, K23)
 │   │   │   ├── Mqtt/                            # bağlantı, abonelik, yeniden bağlanma, Dynamic Security istemcisi
 │   │   │   ├── Provisioning/                    # broker rolleri (ACL), cihaz kullanıcısı üretimi
@@ -898,10 +900,10 @@ ScooterShare/
 │   │   │   ├── Commands/                        # 2.7: DeviceCommand, CommandDispatcher (SKIP LOCKED, yeniden gönderme, süre dolumu), CommandGateway, CommandAckListener
 │   │   │   ├── Connectivity/                    # LWT + heartbeat watchdog
 │   │   │   └── Infrastructure/                  # TelemetryDbContext, Migrations/, TelemetryPartitionMaintenance; (2.4) Redis Lua script'leri
-│   │   └── ScooterShare.Telemetry.Contracts/    # Telemetry eventleri + DeviceCommandRequested + MQTT payload DTO'ları
+│   │   └── EScooterSharing.Telemetry.Contracts/    # Telemetry eventleri + DeviceCommandRequested + MQTT payload DTO'ları
 │   │
 │   └── Tools/
-│       └── ScooterShare.Simulator/              # Küçük host (yalnızca /health); sadece Telemetry.Contracts'a referans verir
+│       └── EScooterSharing.Simulator/              # Küçük host (yalnızca /health); sadece Telemetry.Contracts'a referans verir
 │           ├── Devices/ScooterDevice.cs         # Tek sanal cihaz: bağlanma, LWT, retained status, telemetri, komutlar + yolculuk (testlerde de kullanılır)
 │           ├── Devices/CommandProcessor.cs      # 2.7: komut kuralları — aynı commandId bir kez çalışır, süresi geçmişse `rejected: expired`
 │           ├── Simulation/                      # Cihaz keşfi (GET /devices), cihaz başına kalıcı durum (epoch, konum)
@@ -909,15 +911,15 @@ ScooterShare/
 │           └── appsettings.json                 # cihaz sayısı, başlangıç alanı, aralıklar, kaos oranları
 │
 └── tests/
-    ├── ScooterShare.ArchitectureTests/
-    ├── ScooterShare.TestInfrastructure/         # Testcontainers fixture'ları, ortak yardımcılar
-    ├── ScooterShare.Modules.Fleet.Tests/        # birim
-    ├── ScooterShare.Modules.Fleet.IntegrationTests/
+    ├── EScooterSharing.ArchitectureTests/
+    ├── EScooterSharing.TestInfrastructure/         # Testcontainers fixture'ları, ortak yardımcılar
+    ├── EScooterSharing.Modules.Fleet.Tests/        # birim
+    ├── EScooterSharing.Modules.Fleet.IntegrationTests/
     ├── ... (her modül için aynı ikili)
-    ├── ScooterShare.Telemetry.Tests/
-    ├── ScooterShare.Telemetry.IntegrationTests/ # gerçek Mosquitto; simülatörün ScooterDevice'ı "cihaz" olarak kullanılır
-    ├── ScooterShare.Simulator.Tests/
-    └── ScooterShare.EndToEndTests/
+    ├── EScooterSharing.Telemetry.Tests/
+    ├── EScooterSharing.Telemetry.IntegrationTests/ # gerçek Mosquitto; simülatörün ScooterDevice'ı "cihaz" olarak kullanılır
+    ├── EScooterSharing.Simulator.Tests/
+    └── EScooterSharing.EndToEndTests/
 ```
 
 **Neden modül başına iki proje (Contracts + implementasyon)?** Domain/Application/Infrastructure şeklinde dörde bölmek her modülü 4 projeye, toplamı 25+ projeye çıkarır ve sınır korumasına katkısı azdır. Asıl sınır **modüller arasındadır**; bunu `internal` + ayrı Contracts projesi + mimari testler zaten sağlar. Modül içi katmanlar klasörle ayrılır.
@@ -937,7 +939,7 @@ ScooterShare/
 
 | Servis | İmaj | Port (geliştirme) | Not |
 |---|---|---|---|
-| `postgres` | `postgis/postgis:17-3.5` | 5432 | `init.sql`: postgis eklentisi, `scootershare` ve `telemetry` veritabanları |
+| `postgres` | `postgis/postgis:17-3.5` | 5432 | `init.sql`: postgis eklentisi, `escootersharing` ve `telemetry` veritabanları |
 | `redis` | `redis:7-alpine` | 6379 | |
 | `rabbitmq` | `rabbitmq:4-management` | 5672, 15672 | Yönetim arayüzü |
 | `mosquitto` | `eclipse-mosquitto:2.1.4-alpine` | 1883 | `allow_anonymous false`, Dynamic Security; admin şifresi `MQTT_ADMIN_PASSWORD`, kullanıcılar `mosqdata` volume'ünde |
@@ -972,7 +974,7 @@ M1'de bilinçli olarak eksik kalanlar (M2'de tamamlanacak): telemetri tekrar/sı
 |---|---|---|
 | 0.1 | Solution, `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig`, MIT lisansı, README iskeleti | `dotnet build` uyarısız geçer |
 | 0.2 | `docker-compose.yml` altyapı servisleri (postgres, redis, rabbitmq, mosquitto, aspire, mailpit) | `docker compose up` ile hepsi sağlıklı |
-| 0.3 | `ScooterShare.Api` host'u, modül kayıt deseni, health check'ler, OpenAPI, OTel kurulumu | `/health` yeşil; trace Aspire'da görünür |
+| 0.3 | `EScooterSharing.Api` host'u, modül kayıt deseni, health check'ler, OpenAPI, OTel kurulumu | `/health` yeşil; trace Aspire'da görünür |
 | 0.4 | BuildingBlocks: `Entity`, `AggregateRoot`, `Result`, strongly-typed ID, EF konvansiyonları (snake_case, şema başına migration geçmişi) | Birim testleri |
 | 0.5 | Outbox + Inbox + MassTransit/RabbitMQ; deneme eventi ile uçtan uca | Testcontainers entegrasyon testi: event kaybolmuyor, tekrar işlenmiyor |
 | 0.6 | Mimari testler + GitHub Actions CI | CI yeşil; kasıtlı sınır ihlali testi kırıyor |
@@ -1070,7 +1072,7 @@ M2'den sonra başlar. Hedef ortam **yerel bir kind kümesidir** (K18); bulut sa�
 | **K19** | Kümede kalıcı izleme (7.6): uygulamalar OTLP ile **OTel Collector**'a yollar; Collector metrikleri Prometheus'a, logları Loki'ye, trace'leri Tempo'ya dağıtır; Grafana hepsini tek yerde gösterir. Dashboard'lar ve alarm kuralları repoda dosya olarak durur (`deploy/observability/`). Aspire Dashboard sadece geliştirmede kalır | Aspire veriyi bellekte tutar, alarm ve kalıcılık yoktur. Uygulama kodu değişmez: sadece OTLP adresi Collector'a çevrilir, arka uç değiştirilebilir kalır. Bu dörtlü sektörde yaygın standarttır | Kümede 5 ek bileşen (bellek tüketimi). Grafana, Loki ve Tempo **AGPLv3** lisanslıdır: repoya kopyalanmaz, kod olarak bağımlılık değildir; değiştirilmeden ayrı konteyner olarak çalıştırılır, bu yüzden repo MIT kalır. Prometheus ve OTel Collector Apache 2.0 (proje sahibinin isteğiyle, 04.12.2026) |
 | **K20** | Fleet'in Redis GEO okuma modeli, Fleet'in **kendi** `VehicleStateChanged` eventini tüketerek güncellenir; tüketici aracın satırını yeniden okur. Redis erişilemezse `GET /vehicles/nearby` PostGIS'e düşer | Outbox, değişiklik commit olduktan sonra eventin yayınlanmasını garanti eder; `SaveChanges` sonrası doğrudan Redis yazısı süreç çökerse kaybolurdu. Satırı yeniden okumak tekrar/sıra sorununu ortadan kaldırır. PostGIS yedeği §12'deki "Redis kaybolursa sistem yavaşlar ama veri kaybetmez" sözünü kodla tutar | Harita milisaniyeler değil, RabbitMQ gecikmesi kadar geride kalabilir; her durum değişikliği bir mesaj daha demektir. Redis yokken her arama PostgreSQL'e gider (`fleet.nearby.fallbacks` ile izlenir) (proje sahibinin seçimi, 05.12.2026) |
 | **K21** | MQTT kimlik doğrulama ve ACL için Mosquitto **Dynamic Security** eklentisi (2.1+); cihaz şifresi `Base64Url(HMACSHA256(ProvisioningSecret, vehicleId))` ile **türetilir**. Telemetry, `VehicleRegistered`'ı alınca cihazı broker'a ekler | Seed araç ID'leri rastgele (UUIDv7), elle üretilen `passwd` dosyası yeni araçta broker'ın yeniden yüklenmesini isterdi. Dynamic Security kullanıcıları çalışma anında ekler, `%u` deseniyle tek bir `device` rolü tüm cihazlara yeter. Türetilmiş şifre sayesinde simülatör şifreyi kimseye sormadan hesaplar, hiçbir yerde şifre saklanmaz | Sırrı bilen her cihazın şifresini hesaplayabilir (ana anahtar gibi korunmalı; gerçekte fabrikada cihaz başına rastgele kimlik veya sertifika olur). Telemetry'nin admin şifresi broker'ın tamamını yönetebilir. Telemetry kuyruğu oluşmadan önce yayınlanmış `VehicleRegistered` eventleri kaybolur; eski bir geliştirme veritabanı için `docker compose down -v` gerekir (proje sahibinin seçimi, 06.12.2026) |
-| **K22** | Telemetry, monolit eventlerini kendi kopyalarıyla alır: kopya `public`'tir ve yayıncının adlarını taşır (`[EntityName]` + `[MessageUrn]`, ör. `ScooterShare.Modules.Fleet.Contracts:VehicleRegistered`) | Telemetry monolitin hiçbir projesine (başka modülün `.Contracts`'ı dahil) referans veremez; MassTransit CLR tipine değil exchange adına ve mesaj URN'üne bakar. Kopya `public` olmalı: MassTransit public olmayan mesaj tipini geçici sayar ve exchange'i `durable=false` açar, bu da Fleet'in aynı exchange'i `durable=true` açmasını RabbitMQ'da reddettirip yayını kilitler | Alan listesi iki yerde; uyumu `VehicleRegisteredProvisioningTests` (ayrı bir bus Fleet'in gerçek tipini yayınlar) korur. Event şeması zaten yalnızca büyüyebildiği için (CLAUDE.md) kopya eski kalsa da bozulmaz |
+| **K22** | Telemetry, monolit eventlerini kendi kopyalarıyla alır: kopya `public`'tir ve yayıncının adlarını taşır (`[EntityName]` + `[MessageUrn]`, ör. `EScooterSharing.Modules.Fleet.Contracts:VehicleRegistered`) | Telemetry monolitin hiçbir projesine (başka modülün `.Contracts`'ı dahil) referans veremez; MassTransit CLR tipine değil exchange adına ve mesaj URN'üne bakar. Kopya `public` olmalı: MassTransit public olmayan mesaj tipini geçici sayar ve exchange'i `durable=false` açar, bu da Fleet'in aynı exchange'i `durable=true` açmasını RabbitMQ'da reddettirip yayını kilitler | Alan listesi iki yerde; uyumu `VehicleRegisteredProvisioningTests` (ayrı bir bus Fleet'in gerçek tipini yayınlar) korur. Event şeması zaten yalnızca büyüyebildiği için (CLAUDE.md) kopya eski kalsa da bozulmaz |
 | **K23** | Simülatör hangi scooter'ları oynayacağını Telemetry'nin `GET /devices` ucundan öğrenir | Seed araç ID'leri rastgele (UUIDv7); simülatör monolite veya veritabanına bağlanamaz (yalnızca `Telemetry.Contracts`, mimari testle korunur). Listeyi zaten tutan tek yer Telemetry'nin `devices` tablosu. Liste sır içermez: şifre yalnızca provisioning sırrıyla türetilir | Telemetry'de kimlik doğrulamasız bir iç uç; üretimde iç ağda kalmalı. Yeni araç en geç bir keşif aralığı (30 sn) sonra simüle edilir |
 | **K24** | Telemetri mesajlarının MQTT ack'i (PUBACK) **elle**, toplu yazmanın PostgreSQL commit'inden sonra gönderilir; alım bağlantısı kalıcı oturum (`CleanStart=false`, `SessionExpiry` 1 sa) ve `$share/telemetry/...` aboneliği kullanır | Otomatik ack'te mesaj, işlenmeden önce broker'dan silinir; süreç tam o anda ölürse mesaj kaybolur. Commit sonrası ack ile çökme yalnızca tekrar üretir, onu da tablonun birincil anahtarı (`ON CONFLICT DO NOTHING`) yutar. Kalıcı oturum sayesinde Telemetry kapalıyken (deploy, çökme) gelen QoS 1 mesajlar broker'da bekler (`TelemetryIngestionTests.Ingest_WhenServiceWasDown_...`). MQTT 5 PUBACK'leri geliş sırasıyla ister; bu yüzden geçersiz mesajlar da kuyruktan geçer ve sırası gelince ack'lenir | Ack'ler bir parti (en fazla `BatchSize`) gecikir; broker'ın uçuştaki mesaj sınırı (`max_inflight_messages`) alım hızını sınırlar. Kuyruk dolarsa alım döngüsü bekler (geri basınç). Abonelik kurulmadan cihazın yayını broker'da `NoMatchingSubscribers` ile düşer; `/health`'teki `mqtt-ingestion` kontrolü abonelik kurulana kadar sağlıksız döner (hazır olma sondası buna bakmalı). Veritabanı uzun süre yoksa mesajlar broker'da birikir; oturum süresi (1 sa) aşılırsa kaybolur |
 | **K25** | Komut geçidi veritabanı tabanlıdır: `device_commands` satırı hem iş listesi hem durumdur; `CommandDispatcher` her `PollInterval`'da (200 ms) vadesi gelen satırları `FOR UPDATE SKIP LOCKED` ile kilitler, yayınlar / yeniden yayınlar / süresini doldurur. Ack işleyicisi aynı satırı `FOR UPDATE` ile kilitler | Bellek içi zamanlayıcı yeniden başlatmada komutları kaybederdi; RabbitMQ delayed-message eklentisi ek bir bileşen olurdu. `SKIP LOCKED` ile birden çok Telemetry replikası aynı komutu iki kez göndermez ve birbirini beklemez. Süre dolumu ile geç gelen ack aynı anda olursa satır kilidi sıraya koyar: ikinci gelen birincinin sonucunu görür (`AfterExpiry`) | Boşta da 200 ms'de bir sorgu (kısmi indeks sayesinde ucuz). Yayın commit'ten önce yapılır; commit başarısız olursa komut bir kez daha gider (cihaz `commandId` ile idempotent olduğu için güvenli). Komut gecikmesi en fazla bir yoklama aralığıdır |
@@ -1078,5 +1080,7 @@ M2'den sonra başlar. Hedef ortam **yerel bir kind kümesidir** (K18); bulut sa�
 | **K27** | Bölge değerlendirmesinde GPS toleransı yalnız `ride_end_allowed` için uygulanır ve "çember içinde öncelik boyaması" ile tam hesaplanır: toleranslı çemberin herhangi bir parçasında kesin değerlendirme bitişe izin veriyorsa bitiş serbesttir. Hiç bölge içe aktarılmamışsa her şey serbesttir (`not_configured`) | §9.3'teki iki kural (izinli bölgeye yakın dış nokta, yasak bölgenin kenarına yakın iç nokta) tek bir tanıma iner; "en yakın izinli bölge t metre içinde mi?" gibi kısayollar iç içe bölgelerde yanlış cevap verir (Rıhtım ortası, çevresindeki hizmet alanına mesafesi 0 olduğu için serbest görünürdü). Geometri işlemleri PostGIS'te (`geography` ile metre), sıralama mantığı domain'de kalır. GBFS'te bölge yoksa kısıt da yoktur; kural yokken her sürüşü reddetmek, içe aktarma unutulunca sistemi kilitlerdi | İki sorgu (aday bölgeler + kurallar) ve bellekte NTS `Difference`. Kenar paylaşan bölgelerde kayan nokta kırıntısı eşik (`MinOverlapAreaDeg2`) ile yok sayılır. Kural yokken serbest bırakmak riskli olduğundan `zones.evaluations{source=NotConfigured}` metriği ve uyarı logu var |
 | **K28** | Ön provizyon "bir kiralama = bir `payments` satırı" ile korunur (`rental_id` UNIQUE) ve sağlayıcıya her para hareketi `"{rentalId}:authorize"` / `"{rentalId}:release"` idempotency anahtarıyla gider. Tüketici sağlayıcıyı Inbox transaction'ının içinde çağırır; sonuç aynı transaction'da kaydedilir. Fiyat planında `vehicle_type_id` NULL = varsayılan plan | Aynı event iki kez gelirse Inbox atlar; farklı EventId ile gelirse tüketici mevcut satırı görür; ikisi aynı anda gelirse unique indeks / `xmin` ikinciyi düşürür, yeniden denemede satır görülür. Sağlayıcı cevap verdikten sonra süreç çökerse transaction geri alınır, yeniden denemede aynı anahtar aynı provizyonu döndürür: kart iki kez bloke olmaz. Araç tipi ID'leri ortama göre rastgele olduğundan seed bir tipe bağlanamaz; varsayılan plan bunu çözer | Sağlayıcı çağrısı süresince DB transaction'ı açık kalır (sahte sağlayıcıda ~200 ms; gerçek sağlayıcıda zaman aşımı kısa tutulmalı). Eşzamanlı iki kopya sağlayıcıyı iki kez çağırabilir; anahtar sayesinde etki tektir (`PaymentAuthorizationTests` bunu `ReleasesOf == 1` ile ölçer). Sağlayıcının kendi anahtar saklama süresi (gerçekte ~24 saat) bu korumanın sınırıdır |
 | **K29** | Kiralama başlangıcı (4.2): müsaitlik ve son konum `IFleetModuleApi` ile senkron, Fleet'in tablosundan okunur; `rentals.vehicle_availability` okuma modeli yazılmadı. `Idempotency-Key` satırı kiralamayla **aynı transaction'da** yazılır, yalnızca başarılı cevap saklanır; aynı anahtar farklı gövdeyle → `422`. Unique ihlali (`23505`) kısıt adına göre ayrılır: araç → `vehicle_already_rented`, kullanıcı → `user_has_open_rental`, anahtar → kayıtlı cevabı tekrar oynat | §9.1'e göre müsaitlik kontrolü yalnızca kullanıcı deneyimi içindir; doğruluğu indeks sağlar, ikinci bir kopyayı eventlerle senkron tutmak bir şey katmaz. Anahtar aynı transaction'da olduğu için "kiralama oluştu ama anahtar yazılmadı" durumu yok; hata cevabında hiçbir şey değişmediği için tekrar denemek güvenli | Rentals her istekte Fleet DB'sine bir okuma yapar (birincil anahtarla, ucuz). Anahtar tablosu temizlenmiyor (saklama süresi M2'de) |
-| **K30** | Proje bir **e-scooter sharing core** olarak konumlanır: çekirdek, her operatörün ihtiyaç duyduğu domain'i (araç/MDS, bölge/GBFS, kiralama, ödeme ön provizyonu, cihaz telemetrisi ve komutları) kapsar; mobil/admin uygulamaları, gerçek ödeme ve push sağlayıcıları çekirdeğin dışındadır ve API ya da arayüz üzerinden takılır. Ürün adı **Open E-Scooter Sharing Core**, GitHub repo adı `open-escooter-sharing-core`. Kök namespace `ScooterShare` → `EScooterSharing` olur; bu yeniden adlandırma devam eden 4.2 ile çakışmasın diye 4.2 birleştikten sonra ayrı bir PR'dır. Mimari değişmez | Projenin ne olduğunu tek cümleyle anlatmak; kapsamı büyütmeden ürün dilinde konumlamak. Çok operatörlü (multi-tenant) çekirdek ve NuGet kütüphanesi seçenekleri değerlendirildi, M1 bitmeden kapsamı büyüteceği için reddedildi. Ad, tanımın kendisidir: açık kaynak ve "core" olduğu addan okunur. Namespace'te "Open"/"Core" tekrar edilmez (okunabilirlik) | "Core" bir kütüphane değil, çalıştırılan bir backend'dir; başkaları onu paket olarak değil, API'si üzerinden kullanır. Tek operatör sınırı (§1 Kapsam dışı) sürer |
+| **K30** | Proje bir **e-scooter sharing core** olarak konumlanır: çekirdek, her operatörün ihtiyaç duyduğu domain'i (araç/MDS, bölge/GBFS, kiralama, ödeme ön provizyonu, cihaz telemetrisi ve komutları) kapsar; mobil/admin uygulamaları, gerçek ödeme ve push sağlayıcıları çekirdeğin dışındadır ve API ya da arayüz üzerinden takılır. Ürün adı **Open E-Scooter Sharing Core**, GitHub repo adı `open-escooter-sharing-core`. Kök namespace `ScooterShare` → `EScooterSharing` oldu (4.2'den sonra ayrı PR); küçük harfli altyapı adları da (`scootershare` → `escootersharing`: veritabanı, kullanıcı, compose proje adı). Mimari değişmez | Projenin ne olduğunu tek cümleyle anlatmak; kapsamı büyütmeden ürün dilinde konumlamak. Çok operatörlü (multi-tenant) çekirdek ve NuGet kütüphanesi seçenekleri değerlendirildi, M1 bitmeden kapsamı büyüteceği için reddedildi. Ad, tanımın kendisidir: açık kaynak ve "core" olduğu addan okunur. Namespace'te "Open"/"Core" tekrar edilmez (okunabilirlik) | "Core" bir kütüphane değil, çalıştırılan bir backend'dir; başkaları onu paket olarak değil, API'si üzerinden kullanır. Tek operatör sınırı (§1 Kapsam dışı) sürer |
 | **K31** | Branch stratejisi: iki kalıcı branch var. `dev` entegrasyon branch'idir; özellik branch'leri `dev`'den açılır ve PR'lar `dev`'e birleşir. `prod` varsayılan branch'tir ve yalnızca `dev`'den sürüm birleşmesi alır; CD (7.4) `prod`'a birleşmede çalışır. `main` `prod` olarak yeniden adlandırıldı. CI her iki branch'e push'ta ve her PR'da çalışır; Dependabot PR'ları `dev`'i hedefler | Geliştirme ile yayınlanan kodu ayırmak; `prod`'daki her commit yayınlanabilir durumda kalır. Tek `main` ile trunk-based akış değerlendirildi; dağıtım (M3) öncesi sürümleri ayırmak için iki branch tercih edildi |
+| **K32** | Bağlantı bütçesi: her süreç (monolit, Telemetry) PostgreSQL'e **tek bir `NpgsqlDataSource`** (tek havuz) üzerinden bağlanır; `AddModuleDbContext` bunu `AddPostgresDataSource` ile kaydeder, PostGIS eşlemesi havuzda bir kez açılır. Havuz üst sınırı `Postgres:MaxPoolSize` (`ValidateOnStart`): monolit 50, Telemetry 20; toplam sunucunun `max_connections` (100) değerinin altında kalır. Süreç başına tek bağlantı adresi; farklı adres başlangıçta hata | `DoubleRentalRaceTests` CI'da düştü: EF, PostGIS'li ve PostGIS'siz modüller için iki ayrı havuz kuruyordu, her biri 100'e kadar büyüyordu; 50 eşzamanlı kiralama sunucuyu `53300 too many clients` ile reddettirdi ve `500` döndü. Tek havuzla bütçe tek ayardan okunur; havuz dolunca istekler hata almak yerine sırada bekler | Yoğunlukta istekler havuzda bekler (gecikme artar, `500` yerine); bekleme Npgsql'in bağlantı zaman aşımıyla sınırlıdır. Replika sayısı artınca (7.x) `MaxPoolSize × replika` bütçeye göre yeniden hesaplanmalıdır |
+| **K33** | Kilit açma akışı (4.3): `UnlockTimeoutSweeper` "şimdi"yi SQL `now()` yerine `TimeProvider`'dan **parametre** olarak alır (`SweepOnceAsync(now)`). Ack/sweeper yarışını `xmin` + MassTransit yeniden denemesi çözer; sweeper kilitli satırı `SKIP LOCKED` ile atlar, deadlock'ta turu bırakır. `DeviceCommandExpired` da kiralamayı `timeout` ile düşürür. Geç `ok` ack'e telafi `lock` **bir kez** gider (`compensated_at` kök satırı değiştirir, `xmin` ikinciyi düşürür). Her geçiş `rental_events`'e yazılır. `TripStarted.StartLocation` Fleet'in son bilinen konumudur, bilinmiyorsa null | Testler zamanı kendileri belirler: `Task.Delay` yok, saat beklenmez. Yarışın kazananı ne olursa olsun her kiralamanın tek sonucu olur (bir yolculuk ya da araç + provizyon geri verilmiş bir başarısızlık); bunu 20 kiralamalık yarış testi kanıtlar. Telafi yalnızca owned satır eklerse `xmin` değişmez; kök sütunu bu yüzden var | Ack ve sweeper aynı anda gelirse bir taraf deadlock ya da `DbUpdateConcurrencyException` alıp tekrar dener (ilk testte görüldü; ~1 sn gecikme). Fleet'te `available → on_trip` geçişi yok: `TripStarted`/`RentalUnlockFailed`, `VehicleReserved`'dan önce işlenirse araç takılabilir. Ack bir MQTT gidiş-dönüşü gerektirdiği için pencere çok dar; kabul edildi, ileride izlenecek |
