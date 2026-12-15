@@ -1,22 +1,18 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using MassTransit;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using EScooterSharing.BuildingBlocks.Contracts;
-using EScooterSharing.BuildingBlocks.Infrastructure.Messaging.Inbox;
 using EScooterSharing.Modules.Fleet.Contracts;
 using EScooterSharing.Modules.Fleet.Domain;
 using EScooterSharing.Modules.Fleet.Infrastructure;
 using EScooterSharing.Modules.Fleet.Infrastructure.Geo;
 using EScooterSharing.Modules.Fleet.Seeding;
 using EScooterSharing.TestInfrastructure;
-using StackExchange.Redis;
+using Npgsql;
 
 namespace EScooterSharing.Modules.Fleet.IntegrationTests;
 
@@ -25,9 +21,9 @@ public sealed record NearbyVehicleDto(Guid Id, string Code, Guid VehicleTypeId, 
 public sealed record NearbyVehiclesDto(IReadOnlyList<NearbyVehicleDto> Vehicles);
 
 /// <summary>
-/// Step 1.4 "done" criterion: <c>GET /vehicles/nearby</c> answers from the Redis GEO set, the set follows state
-/// changes through <see cref="VehicleStateChanged"/>, it is rebuilt from PostgreSQL at startup, and the search
-/// falls back to PostGIS when Redis is unreachable.
+/// A2 "done" criterion (ADR-008): <c>GET /vehicles/nearby</c> is answered by PostGIS alone. There is no second copy
+/// of the map, so a state change is visible on the very next request and the test needs no polling. The partial
+/// GiST index is what keeps the query fast, so one test checks that the planner can use it.
 /// </summary>
 [Collection(FleetApiTestGroup.Name)]
 [Trait("Category", "Integration")]
@@ -46,7 +42,6 @@ public sealed class NearbyVehiclesTests(FleetApiFixture fixture) : IAsyncLifetim
     public async ValueTask InitializeAsync()
     {
         await _reset.ResetAsync(Ct);
-        await FlushRedisAsync();
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -64,12 +59,8 @@ public sealed class NearbyVehiclesTests(FleetApiFixture fixture) : IAsyncLifetim
         await ApplyAsync("KDK-0004", VehicleEventType.RebalancePickUp);
         var http = await CreateSignedInClientAsync();
 
-        // Act: the map is filled by the consumer, asynchronously, so poll until it settles.
-        var result = await Eventually.UntilAsync(
-            _ => GetNearbyAsync(http, Center, radiusM: 500),
-            r => r.Vehicles.Count == 2,
-            Ct,
-            because: "the two available vehicles within 500 m should appear on the map");
+        // Act
+        var result = await GetNearbyAsync(http, Center, radiusM: 500);
 
         // Assert
         result.Vehicles.Select(v => v.Code).ShouldBe(["KDK-0002", "KDK-0001"]);
@@ -79,112 +70,59 @@ public sealed class NearbyVehiclesTests(FleetApiFixture fixture) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task GetNearby_WhenVehicleLeavesAvailable_DisappearsEventually()
+    public async Task GetNearby_WhenVehicleLeavesAvailable_IsNotListedAnymore()
     {
         // Arrange
         await SeedAsync();
         await PlaceAsync("KDK-0001", North(Center, 100));
         var http = await CreateSignedInClientAsync();
-        await Eventually.UntilAsync(_ => GetNearbyAsync(http, Center, 500), r => r.Vehicles.Count == 1, Ct);
+        (await GetNearbyAsync(http, Center, 500)).Vehicles.ShouldHaveSingleItem();
 
         // Act: a rider reserves it.
         await ApplyAsync("KDK-0001", VehicleEventType.ReservationStart);
 
-        // Assert
-        await Eventually.UntilAsync(
-            _ => GetNearbyAsync(http, Center, 500),
-            r => r.Vehicles.Count == 0,
-            Ct,
-            because: "a reserved vehicle must leave the map");
-    }
-
-    [Fact]
-    public async Task VehicleStateChangedConsumer_WhenSameEventArrivesTwice_ProcessesItOnce()
-    {
-        // Arrange: the vehicle is available in PostgreSQL, but Redis lost it.
-        await SeedAsync();
-        var vehicleId = await PlaceAsync("KDK-0001", North(Center, 100));
-        await WaitUntilInIndexAsync(vehicleId);
-        await FlushRedisAsync();
-        var duplicate = StateChanged(vehicleId, from: "unknown", to: "available");
-
-        // Act: the broker delivers the very same message (same EventId) twice.
-        var bus = fixture.Services.GetRequiredService<IBus>();
-        await bus.Publish(duplicate, Ct);
-        await bus.Publish(duplicate, Ct);
-
-        // Assert: one Inbox row, and the vehicle is back on the map exactly once.
-        await Eventually.UntilAsync(
-            _ => CountInboxAsync(duplicate.EventId),
-            count => count == 1,
-            Ct,
-            because: "the consumer should record the event in its Inbox");
-        var typeId = await TypeIdAsync();
-        var members = await RedisAsync(db => db.SortedSetRangeByRankAsync(FleetGeoIndex.AvailableKey(typeId)));
-        members.Select(m => m.ToString()).ShouldBe([vehicleId.Value.ToString("D")]);
-        (await CountInboxAsync(duplicate.EventId)).ShouldBe(1);
-    }
-
-    [Fact]
-    public async Task VehicleStateChangedConsumer_WhenEventIsStale_FollowsTheDatabase()
-    {
-        // Arrange: the vehicle was reserved after it became available, and both events have been handled.
-        await SeedAsync();
-        var vehicleId = await PlaceAsync("KDK-0001", North(Center, 100));
-        await ApplyAsync("KDK-0001", VehicleEventType.ReservationStart);
-        var http = await CreateSignedInClientAsync();
-        await Eventually.UntilAsync(_ => CountAllInboxAsync(), count => count >= 2, Ct);
-
-        // Act: an old "became available" event arrives late (out of order).
-        var stale = StateChanged(vehicleId, from: "unknown", to: "available");
-        await fixture.Services.GetRequiredService<IBus>().Publish(stale, Ct);
-        await Eventually.UntilAsync(_ => CountInboxAsync(stale.EventId), count => count == 1, Ct);
-
-        // Assert: the consumer re-reads the row, which says "reserved", so the vehicle stays off the map.
+        // Assert: PostgreSQL is the only source, so the very next request already shows it.
         (await GetNearbyAsync(http, Center, 500)).Vehicles.ShouldBeEmpty();
     }
 
     [Fact]
-    public async Task Rebuild_WhenRedisWasFlushed_RestoresTheMapFromPostgres()
+    public async Task GetNearby_WhenQueried_CanUseTheGistIndex()
     {
         // Arrange
         await SeedAsync();
-        var vehicleId = await PlaceAsync("KDK-0001", North(Center, 100));
-        await WaitUntilInIndexAsync(vehicleId);
-        await FlushRedisAsync();
+        await PlaceAsync("KDK-0001", North(Center, 100));
 
-        // Act: what happens on every application start.
-        var rebuild = fixture.Services.GetServices<IHostedService>().OfType<GeoIndexRebuildService>().Single();
-        await rebuild.StartAsync(Ct);
+        // Act: with a handful of rows a sequential scan is cheaper, so forbid it to see whether the partial GiST index
+        // ix_vehicles_available_location can serve the same filter the endpoint uses (ST_DWithin on geography).
+        await using var connection = new NpgsqlConnection(fixture.PostgresConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var transaction = await connection.BeginTransactionAsync(Ct);
+        await using (var off = new NpgsqlCommand("SET LOCAL enable_seqscan = off", connection, transaction))
+        {
+            await off.ExecuteNonQueryAsync(Ct);
+        }
 
-        // Assert: immediately back, no event needed.
-        var http = await CreateSignedInClientAsync();
-        (await GetNearbyAsync(http, Center, 500)).Vehicles.ShouldHaveSingleItem().Id.ShouldBe(vehicleId.Value);
-    }
+        await using var explain = new NpgsqlCommand(
+            """
+            EXPLAIN SELECT id FROM fleet.vehicles
+            WHERE vehicle_state = 'available' AND last_location IS NOT NULL
+              AND ST_DWithin(last_location::geography, ST_SetSRID(ST_MakePoint(@lon, @lat), 4326)::geography, 500)
+            """,
+            connection,
+            transaction);
+        explain.Parameters.AddWithValue("lon", Center.Lon);
+        explain.Parameters.AddWithValue("lat", Center.Lat);
+        var plan = new StringBuilder();
+        await using (var reader = await explain.ExecuteReaderAsync(Ct))
+        {
+            while (await reader.ReadAsync(Ct))
+            {
+                plan.AppendLine(reader.GetString(0));
+            }
+        }
 
-    [Fact]
-    public async Task GetNearby_WhenRedisIsUnreachable_FallsBackToPostGis()
-    {
-        // Arrange: Redis is empty on purpose, so a correct answer can only come from PostgreSQL.
-        await SeedAsync();
-        await PlaceAsync("KDK-0001", North(Center, 300));
-        await PlaceAsync("KDK-0002", East(Center, 100));
-        await PlaceAsync("KDK-0003", North(Center, 2_000));
-        await FlushRedisAsync();
-
-        // A second host on the same database whose Redis address points nowhere.
-        await using var withoutRedis = fixture.WithWebHostBuilder(builder =>
-            builder.UseSetting("ConnectionStrings:Redis", "127.0.0.1:1,connectTimeout=200"));
-        var http = withoutRedis.CreateClient();
-        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await SignInAsync(withoutRedis.CreateClient()));
-
-        // Act
-        var result = await GetNearbyAsync(http, Center, 500);
-
-        // Assert: same answer as Redis would give, from ST_DWithin + ST_Distance.
-        result.Vehicles.Select(v => v.Code).ShouldBe(["KDK-0002", "KDK-0001"]);
-        result.Vehicles[0].DistanceM.ShouldBeInRange(95, 105);
-        result.Vehicles[0].Lat.ShouldBe(Center.Lat, tolerance: 1e-6);
+        // Assert
+        plan.ToString().ShouldContain("ix_vehicles_available_location");
     }
 
     [Fact]
@@ -275,16 +213,6 @@ public sealed class NearbyVehiclesTests(FleetApiFixture fixture) : IAsyncLifetim
     private static string NearbyUrl(GeoPoint center, int radiusM) =>
         FormattableString.Invariant($"/vehicles/nearby?lat={center.Lat}&lon={center.Lon}&radiusM={radiusM}");
 
-    private static VehicleStateChanged StateChanged(VehicleId vehicleId, string from, string to) => new()
-    {
-        VehicleId = vehicleId.Value,
-        From = from,
-        To = to,
-        EventType = "located",
-        At = DateTimeOffset.UnixEpoch,
-        OccurredAt = DateTimeOffset.UnixEpoch,
-    };
-
     private static async Task<NearbyVehiclesDto> GetNearbyAsync(HttpClient http, GeoPoint center, int radiusM)
     {
         var response = await http.GetAsync(NearbyUrl(center, radiusM), Ct);
@@ -341,33 +269,6 @@ public sealed class NearbyVehiclesTests(FleetApiFixture fixture) : IAsyncLifetim
         vehicle.Apply(eventType, DateTimeOffset.UtcNow, Source).IsSuccess.ShouldBeTrue();
         await db.SaveChangesAsync(Ct);
     }
-
-    private async Task<VehicleTypeId> TypeIdAsync() =>
-        await QueryAsync(db => db.VehicleTypes.AsNoTracking().Select(t => t.Id).SingleAsync(Ct));
-
-    private async Task WaitUntilInIndexAsync(VehicleId vehicleId) =>
-        await Eventually.UntilAsync(
-            _ => RedisAsync(db => db.KeyExistsAsync(FleetGeoIndex.VehicleKey(vehicleId))),
-            exists => exists,
-            Ct,
-            because: "the consumer should put the vehicle on the map");
-
-    private Task<int> CountInboxAsync(Guid eventId) =>
-        QueryAsync(db => db.Set<InboxMessage>().CountAsync(m => m.MessageId == eventId, Ct));
-
-    private Task<int> CountAllInboxAsync() => QueryAsync(db => db.Set<InboxMessage>().CountAsync(Ct));
-
-    private async Task FlushRedisAsync()
-    {
-        var redis = fixture.Services.GetRequiredService<IConnectionMultiplexer>();
-        foreach (var server in redis.GetServers())
-        {
-            await server.FlushDatabaseAsync();
-        }
-    }
-
-    private async Task<T> RedisAsync<T>(Func<IDatabase, Task<T>> command) =>
-        await command(fixture.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase());
 
     private async Task<T> QueryAsync<T>(Func<FleetDbContext, Task<T>> query)
     {

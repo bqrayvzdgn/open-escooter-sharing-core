@@ -10,13 +10,12 @@ using EScooterSharing.Modules.Fleet.Infrastructure.Geo;
 using EScooterSharing.Modules.Fleet.Seeding;
 using EScooterSharing.Telemetry.Contracts.Vehicles;
 using EScooterSharing.TestInfrastructure;
-using StackExchange.Redis;
 
 namespace EScooterSharing.Modules.Fleet.IntegrationTests;
 
 /// <summary>
-/// Step 2.3, Fleet side: Telemetry's <see cref="VehiclePositionChanged"/> moves the vehicle in PostgreSQL and on the
-/// Redis map; a duplicate or an out-of-order event changes nothing.
+/// Step 2.3, Fleet side: Telemetry's <see cref="VehiclePositionChanged"/> moves the vehicle in PostgreSQL;
+/// a duplicate or an out-of-order event changes nothing.
 /// </summary>
 [Collection(FleetApiTestGroup.Name)]
 [Trait("Category", "Integration")]
@@ -33,11 +32,6 @@ public sealed class VehiclePositionChangedConsumerTests(FleetApiFixture fixture)
     public async ValueTask InitializeAsync()
     {
         await _reset.ResetAsync(Ct);
-        var redis = fixture.Services.GetRequiredService<IConnectionMultiplexer>();
-        foreach (var server in redis.GetServers())
-        {
-            await server.FlushDatabaseAsync();
-        }
 
         await using var scope = fixture.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<FleetSeeder>().SeedAsync(Ct);
@@ -46,7 +40,7 @@ public sealed class VehiclePositionChangedConsumerTests(FleetApiFixture fixture)
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
-    public async Task Consume_WhenFirstPositionArrives_StoresLocationAndPutsVehicleOnTheMap()
+    public async Task Consume_WhenFirstPositionArrives_StoresLocation()
     {
         // Arrange
         var vehicleId = await AnyVehicleAsync();
@@ -60,9 +54,6 @@ public sealed class VehiclePositionChangedConsumerTests(FleetApiFixture fixture)
         vehicle.LastLocation.ShouldBe(Kadikoy);
         vehicle.BatteryPct.ShouldBe(64);
         vehicle.State.ShouldBe(VehicleState.Available);
-        var onMap = await GeoPositionAsync(vehicle);
-        onMap.ShouldNotBeNull();
-        onMap.Value.Latitude.ShouldBe(Kadikoy.Lat, tolerance: 0.0001);
     }
 
     [Fact]
@@ -95,13 +86,10 @@ public sealed class VehiclePositionChangedConsumerTests(FleetApiFixture fixture)
         var older = Position(vehicleId, Kadikoy, ReportedAt, batteryPct: 64);
         await PublishAsync(older);
 
-        // Assert: both events consumed, the database and the map still show the newer position
+        // Assert: both events consumed, the database still shows the newer position
         var vehicle = await WaitForInboxThenLoadAsync(older.EventId, vehicleId);
         vehicle.LastLocation.ShouldBe(Moda);
         vehicle.LastSeenAt.ShouldBe(newer.DeviceTs);
-        var onMap = await GeoPositionAsync(vehicle);
-        onMap.ShouldNotBeNull();
-        onMap.Value.Latitude.ShouldBe(Moda.Lat, tolerance: 0.0001);
     }
 
     private static VehiclePositionChanged Position(VehicleId vehicleId, GeoPoint location, DateTimeOffset at, int batteryPct) => new()
@@ -131,10 +119,6 @@ public sealed class VehiclePositionChangedConsumerTests(FleetApiFixture fixture)
             because: "Fleet should consume the position event");
         return await QueryAsync(db => db.Vehicles.AsNoTracking().SingleAsync(v => v.Id == vehicleId, Ct));
     }
-
-    private async Task<GeoPosition?> GeoPositionAsync(Vehicle vehicle) =>
-        await fixture.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase()
-            .GeoPositionAsync(FleetGeoIndex.AvailableKey(vehicle.VehicleTypeId), vehicle.Id.Value.ToString("D"));
 
     private async Task<T> QueryAsync<T>(Func<FleetDbContext, Task<T>> query)
     {

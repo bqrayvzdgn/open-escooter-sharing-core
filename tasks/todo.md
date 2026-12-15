@@ -1,10 +1,10 @@
 # A2 — Redis'i kaldır (plan)
 
-**Durum:** Onay bekliyor. Kod değişmedi. (A1 planı git geçmişinde: PR #47.)
+**Durum:** Onaylandı (S1–S3 önerileriyle), uygulandı; `dotnet build` uyarısız, `Category!=EndToEnd` testleri yeşil. (A1 planı git geçmişinde: PR #47.)
 **Kaynak:** [05 §4 A2](../docs/design/05-reconciliation.md#faz-a--zemin-iş-modüllerinden-önce), [04 ADR-008](../docs/design/04-system-design.md), 05 §2 envanter satırları (Redis, Fleet GEO, Telemetry önbelleği)
 **Bitti kriteri (05):** `NearbyVehiclesTests` yalnızca PostGIS ile yeşil; compose'da `redis` yok.
 **Kapsam sınırı:** Yalnızca Redis ve ona bağlı kod. `VehicleStateChanged` olayı, konum tüketicisinin sürüm mantığı, tahsis vb. B adımlarına kalır.
-**Dal:** Oturum `claude/project-thread-9pqdrh` dalını veriyor; CLAUDE.md'deki `feat/A2-remove-redis` yerine bunu kullanıyorum. PR `dev`'e açılır.
+**Dal:** `chore/remove-redis` (Conventional Branch; proje sahibinin isteği). PR `dev`'e açılır.
 
 ---
 

@@ -9,7 +9,7 @@ using EScooterSharing.TestInfrastructure;
 namespace EScooterSharing.Modules.Billing.IntegrationTests;
 
 /// <summary>
-/// The real API host running in memory against real PostgreSQL, RabbitMQ and Redis containers. Events reach the
+/// The real API host running in memory against real PostgreSQL and RabbitMQ containers. Events reach the
 /// Billing consumers through RabbitMQ, exactly as they will from Rentals.
 /// </summary>
 /// <remarks>The default-plan seed is off and the fake provider answers instantly; each test sets up its own plan and card.</remarks>
@@ -39,7 +39,6 @@ public sealed class BillingApiFixture : WebApplicationFactory<Program>, IAsyncLi
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Postgres", _infrastructure.PostgresConnectionString);
         builder.UseSetting("ConnectionStrings:RabbitMq", _infrastructure.RabbitMqConnectionString);
-        builder.UseSetting("ConnectionStrings:Redis", _infrastructure.RedisConnectionString);
         builder.UseSetting("Auth:Jwt:SigningKey", "integration-test-signing-key-0123456789abcdef");
         builder.UseSetting("Fleet:Seed:Enabled", "false");
         builder.UseSetting("Zones:Seed:Enabled", "false");

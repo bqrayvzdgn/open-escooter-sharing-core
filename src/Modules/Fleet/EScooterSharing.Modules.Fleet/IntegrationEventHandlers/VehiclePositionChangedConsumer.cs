@@ -3,23 +3,20 @@ using Microsoft.Extensions.Logging;
 using EScooterSharing.BuildingBlocks.Infrastructure.Messaging.Inbox;
 using EScooterSharing.Modules.Fleet.Contracts;
 using EScooterSharing.Modules.Fleet.Infrastructure;
-using EScooterSharing.Modules.Fleet.Infrastructure.Geo;
 using EScooterSharing.Telemetry.Contracts.Vehicles;
 
 namespace EScooterSharing.Modules.Fleet.IntegrationEventHandlers;
 
 /// <summary>
-/// Queue: <c>fleet.vehicle-position-changed</c>. Moves the vehicle to its reported position and keeps the Redis
-/// "nearby" map in step (§12, K20).
+/// Queue: <c>fleet.vehicle-position-changed</c>. Moves the vehicle to its reported position; <c>GET /vehicles/nearby</c>
+/// reads it straight from PostgreSQL (ADR-008).
 /// </summary>
 /// <remarks>
 /// If this message arrives twice, the Inbox skips the second copy. If an older position arrives after a newer one,
-/// <c>Vehicle.ReportLocation</c> ignores it, and the projection reads the row rather than the event, so Redis always
-/// ends up matching the database.
+/// <c>Vehicle.ReportLocation</c> ignores it.
 /// </remarks>
 internal sealed partial class VehiclePositionChangedConsumer(
     FleetDbContext dbContext,
-    VehicleGeoProjection projection,
     TimeProvider timeProvider,
     ILogger<VehiclePositionChangedConsumer> logger)
     : IdempotentConsumer<VehiclePositionChanged, FleetDbContext>(dbContext, timeProvider, logger)
@@ -45,10 +42,7 @@ internal sealed partial class VehiclePositionChangedConsumer(
             return;
         }
 
-        // Save inside the open transaction so the projection reads the new row; a Redis failure throws, everything
-        // rolls back and MassTransit retries.
         await DbContext.SaveChangesAsync(cancellationToken);
-        await projection.ProjectAsync(vehicleId, cancellationToken);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Position for unknown vehicle {VehicleId} ignored")]

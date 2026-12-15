@@ -7,8 +7,8 @@ using EScooterSharing.Modules.Fleet.Infrastructure;
 namespace EScooterSharing.Modules.Fleet;
 
 /// <summary>
-/// Reads straight from <c>fleet.vehicles</c>: the vehicle state lives only there (Redis holds positions of available
-/// vehicles, not states), so this is the one place a correct answer can come from (K29).
+/// Reads straight from <c>fleet.vehicles</c>: the vehicle state lives only there, so this is the one place a correct answer
+/// can come from (K29).
 /// </summary>
 internal sealed class FleetModuleApi(FleetDbContext db) : IFleetModuleApi
 {

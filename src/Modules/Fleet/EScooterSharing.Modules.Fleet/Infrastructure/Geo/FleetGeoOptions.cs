@@ -7,7 +7,7 @@ internal sealed class FleetGeoOptions
 {
     public const string SectionName = "Fleet:Geo";
 
-    /// <summary>Used when the caller sends no radius; ARCHITECTURE.md §12 uses 500 m.</summary>
+    /// <summary>Used when the caller sends no radius; 500 m in the design.</summary>
     [Range(1, 50_000)]
     public int DefaultRadiusM { get; set; }
 

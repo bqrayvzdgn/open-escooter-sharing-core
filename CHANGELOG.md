@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- Redis (A2, ADR-008): the Fleet GEO index and its rebuild service, `VehicleStateChangedConsumer`, the Telemetry state cache, the compose service, health checks and the `StackExchange.Redis`, `AspNetCore.HealthChecks.Redis` and `Testcontainers.Redis` packages. `GET /vehicles/nearby` is answered by PostGIS alone and is now consistent immediately. The `fleet.nearby.fallbacks` metric is gone. A `fleet.vehicle-state-changed` queue left in an existing RabbitMQ can be deleted by hand.
+
 ### Changed
 
 - Docs (A1): `docs/design/` is now the source of truth; ARCHITECTURE.md became history with a K → ADR mapping; CLAUDE.md rules aligned with the new design (no Redis, ADR-006/ADR-015 exceptions, two-tier license policy, new roadmap); competency table moved to `docs/design/competency.md`; ADR-018 updated.

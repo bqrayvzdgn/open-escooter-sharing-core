@@ -4,7 +4,7 @@ Bu dosya, bu repoda çalışan Claude'un (ve her katkıcının) uyması gereken 
 Tasarımın tek doğruluk kaynağı **[docs/design/](docs/design/01-vision.md)** (01 → 05; kararlar 04 §7'de ADR, yol haritası 05 §4). [ARCHITECTURE.md](ARCHITECTURE.md) artık **tarihçedir**: mevcut kodun bugünkü hâlini ve eski K kararlarını açıklar; çatışmada `docs/design/` kazanır.
 
 ## Proje özeti
-**Open E-Scooter Sharing Core** — elektrikli scooter paylaşımı için açık kaynak bir çekirdek: her operatörün ihtiyaç duyduğu backend domain'i; uygulamalar ve gerçek sağlayıcılar etrafına takılır. .NET 10, modüler monolit + ayrı cihaz iletişimi servisi (`Telemetry`, MQTT) + `Simulator`. Hedef context'ler (03 §4): Hesap, Filo, Cihaz iletişimi, Bölgeler, Kiralama, Ödeme, Saha operasyonu, Vaka, Veri paylaşımı, Bildirim; kimlik doğrulama Keycloak'ta (ADR-009). Kodda bugün: `Identity` (A5'te Hesap olur), `Fleet`, `Zones`, `Rentals`, `Billing`, `Notifications` + `Telemetry`. PostgreSQL/PostGIS, RabbitMQ (MassTransit 8.x), Mosquitto (MQTTnet), OpenTelemetry, Testcontainers. Redis kodda bugün var ama kalkıyor (ADR-008, A2).
+**Open E-Scooter Sharing Core** — elektrikli scooter paylaşımı için açık kaynak bir çekirdek: her operatörün ihtiyaç duyduğu backend domain'i; uygulamalar ve gerçek sağlayıcılar etrafına takılır. .NET 10, modüler monolit + ayrı cihaz iletişimi servisi (`Telemetry`, MQTT) + `Simulator`. Hedef context'ler (03 §4): Hesap, Filo, Cihaz iletişimi, Bölgeler, Kiralama, Ödeme, Saha operasyonu, Vaka, Veri paylaşımı, Bildirim; kimlik doğrulama Keycloak'ta (ADR-009). Kodda bugün: `Identity` (A5'te Hesap olur), `Fleet`, `Zones`, `Rentals`, `Billing`, `Notifications` + `Telemetry`. PostgreSQL/PostGIS, RabbitMQ (MassTransit 8.x), Mosquitto (MQTTnet), OpenTelemetry, Testcontainers. Önbellek yok: Redis A2'de kaldırıldı (ADR-008).
 
 ## Komutlar
 ```bash
@@ -37,7 +37,7 @@ Arayüzler: Swagger `:8080/swagger`, Aspire Dashboard `:18888`, RabbitMQ `:15672
 - İş olaylarının yayını **yalnızca Outbox** üzerinden. Handler/endpoint içinde `IPublishEndpoint.Publish`/`Send` çağırmak yasak. **İstisna (ADR-015):** konum ve batarya olayları cihaz geçidinden outbox'sız, `(epoch, seq)` sürümüyle yayınlanır; tüketici inbox kullanmaz, yalnızca daha yeni sürümü uygular (kodda B2 ile gelir).
 - Her integration event tüketicisi Inbox ile idempotenttir. Yeni tüketici yazarken "bu mesaj iki kez gelirse ne olur?" sorusunu testle cevapla.
 - Monolit MQTT'ye bağlanmaz. Cihaza komut = `DeviceCommandRequested` eventi.
-- Önbellek yok (ADR-008): PostGIS ve PostgreSQL yeterli; ölçülen ihtiyaç olursa ADR ile eklenir. Mevcut Redis kodu A2'de silinir; o zamana kadar Redis verisi türetilmiştir, tek doğruluk kaynağı değildir. Doğruluk garantisi (ör. çift tahsis) veritabanı kısıtıyla sağlanır.
+- Önbellek yok (ADR-008): PostGIS ve PostgreSQL yeterli; ölçülen ihtiyaç olursa ADR ile eklenir. Redis A2'de koddan, compose'dan ve testlerden silindi. Doğruluk garantisi (ör. çift tahsis) veritabanı kısıtıyla sağlanır.
 - Mevzuat profili sınırı (ADR-022): [TR] işaretli ülkeye özgü kod yalnızca profil projesinde olabilir (mimari testle korunacak, C3).
 
 ## C# stili
@@ -100,7 +100,7 @@ Arayüzler: Swagger `:8080/swagger`, Aspire Dashboard `:18888`, RabbitMQ `:15672
 ## Test
 - xUnit; assertion için **Shouldly** (FluentAssertions v8 ticari lisanslı).
 - Test adı: `Metot_Durum_BeklenenSonuç` (`Start_WhenVehicleAlreadyRented_ReturnsConflict`). Gövde Arrange / Act / Assert.
-- Veritabanı, RabbitMQ, Mosquitto ve Keycloak **mock'lanmaz** (sahte kimlik sağlayıcı yazılmaz, ADR-009/020): entegrasyon testleri Testcontainers ile gerçek konteyner kullanır. Konteynerler koleksiyon başına bir kez, testler arası temizlik Respawn ile. (Redis A2'ye kadar kodda; sonra yok.)
+- Veritabanı, RabbitMQ, Mosquitto ve Keycloak **mock'lanmaz** (sahte kimlik sağlayıcı yazılmaz, ADR-009/020): entegrasyon testleri Testcontainers ile gerçek konteyner kullanır. Konteynerler koleksiyon başına bir kez, testler arası temizlik Respawn ile.
 - Mock sadece sistem sınırında (ödeme sağlayıcısı, e-posta gönderici) ve tercihen elle yazılmış fake ile.
 - Zaman bağımlı testler `FakeTimeProvider` ile; `Task.Delay` ile bekleyen test yazma. Asenkron sonuç beklerken zaman aşımlı polling yardımcısı kullan.
 - ADR-020'deki "zor problem" testleri (çift tahsis yarışı, tekrar/sırasız telemetri, bağlantı kopması, geç onay, eski konumla bitiş) silinmez, atlanmaz (`Skip`), zayıflatılmaz.

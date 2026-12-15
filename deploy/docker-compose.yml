@@ -22,15 +22,6 @@ services:
       timeout: 3s
       retries: 20
 
-  redis:
-    image: redis:7-alpine
-    ports: ["6379:6379"]
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
   rabbitmq:
     image: rabbitmq:4-management
     environment:
@@ -88,7 +79,6 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=escootersharing;Username=${POSTGRES_USER:-escootersharing};Password=${POSTGRES_PASSWORD:-escootersharing}
-      ConnectionStrings__Redis: redis:6379
       ConnectionStrings__RabbitMq: amqp://${RABBITMQ_USER:-escootersharing}:${RABBITMQ_PASSWORD:-escootersharing}@rabbitmq:5672
       # Development default only; any real deployment must set its own secret (at least 32 characters).
       Auth__Jwt__SigningKey: ${JWT_SIGNING_KEY:-dev-only-signing-key-change-me-0123456789}
@@ -96,7 +86,6 @@ services:
     ports: ["8080:8080"]
     depends_on:
       postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
 
   telemetry:
@@ -107,7 +96,6 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=telemetry;Username=${POSTGRES_USER:-escootersharing};Password=${POSTGRES_PASSWORD:-escootersharing}
-      ConnectionStrings__Redis: redis:6379
       ConnectionStrings__RabbitMq: amqp://${RABBITMQ_USER:-escootersharing}:${RABBITMQ_PASSWORD:-escootersharing}@rabbitmq:5672
       Mqtt__Host: mosquitto
       Mqtt__AdminPassword: ${MQTT_ADMIN_PASSWORD:-dev-only-mqtt-admin-password}
@@ -118,7 +106,6 @@ services:
     ports: ["8081:8080"]
     depends_on:
       postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
       mosquitto: { condition: service_healthy }
 

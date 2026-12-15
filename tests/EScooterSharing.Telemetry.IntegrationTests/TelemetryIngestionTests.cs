@@ -9,14 +9,13 @@ using EScooterSharing.Telemetry.Contracts.Mqtt.Payloads;
 using EScooterSharing.Telemetry.Infrastructure;
 using EScooterSharing.Telemetry.Ingestion;
 using EScooterSharing.TestInfrastructure;
-using StackExchange.Redis;
 using FleetVehicleRegistered = EScooterSharing.Modules.Fleet.Contracts.VehicleRegistered;
 
 namespace EScooterSharing.Telemetry.IntegrationTests;
 
 /// <summary>
-/// Step 2.3 "done" criterion: a scooter's report travels MQTT → validation → the partitioned history table, the Redis
-/// state and (throttled) <c>VehiclePositionChanged</c> on RabbitMQ, all on real containers.
+/// Step 2.3 "done" criterion: a scooter's report travels MQTT → validation → the partitioned history table
+/// and (throttled) <c>VehiclePositionChanged</c> on RabbitMQ, all on real containers.
 /// </summary>
 [Collection(TelemetryServiceTestGroup.Name)]
 [Trait("Category", "Integration")]
@@ -53,7 +52,7 @@ public sealed class TelemetryIngestionTests(TelemetryServiceFixture fixture) : I
     }
 
     [Fact]
-    public async Task Ingest_WhenScooterReports_StoresPointInTodaysPartitionAndRedisState()
+    public async Task Ingest_WhenScooterReports_StoresPointInTodaysPartition()
     {
         // Act
         await PublishAsync(Report(seq: 1));
@@ -61,14 +60,6 @@ public sealed class TelemetryIngestionTests(TelemetryServiceFixture fixture) : I
         // Assert: the row sits in the physical table for its UTC day, not in the default partition
         var partition = await WaitForPartitionAsync(seq: 1);
         partition.ShouldBe(string.Create(CultureInfo.InvariantCulture, $"telemetry.telemetry_points_{_now.UtcDateTime:yyyyMMdd}"));
-
-        var state = await Eventually.UntilAsync(
-            _ => RedisStateAsync(),
-            s => s.Length > 0,
-            Ct,
-            because: "the latest state should be cached in Redis");
-        state.Single(f => f.Name == "seq").Value.ToString().ShouldBe("1");
-        state.Single(f => f.Name == "batteryPct").Value.ToString().ShouldBe("77");
     }
 
     [Fact]
@@ -179,12 +170,6 @@ public sealed class TelemetryIngestionTests(TelemetryServiceFixture fixture) : I
             partition => partition is not null,
             Ct,
             because: $"report {seq} should be stored");
-
-    private async Task<HashEntry[]> RedisStateAsync()
-    {
-        await using var redis = await ConnectionMultiplexer.ConnectAsync(fixture.RedisConnectionString);
-        return await redis.GetDatabase().HashGetAllAsync(VehicleStateCache.KeyFor(_vehicleId));
-    }
 
     private async Task<T> QueryAsync<T>(Func<TelemetryDbContext, Task<T>> query)
     {

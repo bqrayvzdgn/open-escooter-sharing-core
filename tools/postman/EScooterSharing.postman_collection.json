@@ -305,7 +305,7 @@
                 }
               ]
             },
-            "description": "Answered from the Redis GEO set; if Redis is down, the same answer comes from PostGIS. Set radiusM to 1500 to see all 20 seeded Kadıköy vehicles; the maximum is Fleet:Geo:MaxRadiusM (3000)."
+            "description": "Answered by PostGIS (ST_DWithin + ST_Distance on geography). Set radiusM to 1500 to see all 20 seeded Kadıköy vehicles; the maximum is Fleet:Geo:MaxRadiusM (3000)."
           },
           "event": [
             {
@@ -1126,7 +1126,7 @@
                 "health"
               ]
             },
-            "description": "Runs every check (PostgreSQL, Redis, RabbitMQ) and shows each one's status.",
+            "description": "Runs every check (PostgreSQL, RabbitMQ) and shows each one's status.",
             "auth": {
               "type": "noauth"
             }

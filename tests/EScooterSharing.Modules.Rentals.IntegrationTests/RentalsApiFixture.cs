@@ -14,7 +14,7 @@ using EScooterSharing.TestInfrastructure;
 namespace EScooterSharing.Modules.Rentals.IntegrationTests;
 
 /// <summary>
-/// The whole monolith in memory against real PostgreSQL, RabbitMQ and Redis: a rental crosses Fleet, Zones, Billing
+/// The whole monolith in memory against real PostgreSQL and RabbitMQ: a rental crosses Fleet, Zones, Billing
 /// and Rentals exactly as in production. The dev seeds run: the Kadıköy zones, the default price plan and
 /// <see cref="VehicleCount"/> vehicles that have not reported a position yet.
 /// </summary>
@@ -113,7 +113,6 @@ public sealed class RentalsApiFixture : WebApplicationFactory<Program>, IAsyncLi
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Postgres", _infrastructure.PostgresConnectionString);
         builder.UseSetting("ConnectionStrings:RabbitMq", _infrastructure.RabbitMqConnectionString);
-        builder.UseSetting("ConnectionStrings:Redis", _infrastructure.RedisConnectionString);
         builder.UseSetting("Auth:Jwt:SigningKey", "integration-test-signing-key-0123456789abcdef");
         builder.UseSetting("Fleet:Seed:Enabled", "true");
         builder.UseSetting("Fleet:Seed:VehicleCount", VehicleCount.ToString(System.Globalization.CultureInfo.InvariantCulture));

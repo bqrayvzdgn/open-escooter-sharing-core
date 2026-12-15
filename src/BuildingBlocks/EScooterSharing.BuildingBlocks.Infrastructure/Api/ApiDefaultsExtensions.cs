@@ -30,7 +30,7 @@ public static class ApiDefaultsExtensions
     }
 
     /// <summary>
-    /// <c>/health</c> runs every registered check (database, Redis, broker...);
+    /// <c>/health</c> runs every registered check (database, broker...);
     /// <c>/health/live</c> only says the process is up.
     /// </summary>
     public static IEndpointRouteBuilder MapEScooterSharingHealthChecks(this IEndpointRouteBuilder app)
