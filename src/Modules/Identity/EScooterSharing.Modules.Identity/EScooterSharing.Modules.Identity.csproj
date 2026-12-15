@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Design-time only: lets `dotnet ef migrations add` work; PrivateAssets keeps it out of consumers. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Npgsql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\EScooterSharing.BuildingBlocks.Infrastructure\EScooterSharing.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\EScooterSharing.Modules.Identity.Contracts\EScooterSharing.Modules.Identity.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

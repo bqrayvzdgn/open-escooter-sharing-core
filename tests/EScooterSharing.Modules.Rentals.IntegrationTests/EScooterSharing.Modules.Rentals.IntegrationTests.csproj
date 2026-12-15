@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Starts the real API host in memory (WebApplicationFactory): migrations, MassTransit and DI run like production. -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Bootstrapper\EScooterSharing.Api\EScooterSharing.Api.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Rentals\EScooterSharing.Modules.Rentals\EScooterSharing.Modules.Rentals.csproj" />
+    <ProjectReference Include="..\EScooterSharing.TestInfrastructure\EScooterSharing.TestInfrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,1205 @@
+{
+  "info": {
+    "name": "EScooterSharing",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "EScooterSharing API.\n\n1. Start the infrastructure: `docker compose -f deploy/docker-compose.yml up -d`\n2. Run the API: `dotnet run --project src/Bootstrapper/EScooterSharing.Api` (http://localhost:8080)\n3. Select the **EScooterSharing Local** environment, run **Auth / Register** once, then **Auth / Login**.\n\nLogin and Refresh store `accessToken` and `refreshToken` in collection variables; every request inherits `Bearer {{accessToken}}` from the collection unless it says otherwise."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "vehicleTypeId",
+      "value": "0193a8f2-0000-7000-8000-000000000001",
+      "description": "Set by Vehicles / Nearby from the first vehicle; the sample zones apply to every type, so any UUID works."
+    },
+    {
+      "key": "vehicleId",
+      "value": ""
+    },
+    {
+      "key": "rentalId",
+      "value": ""
+    },
+    {
+      "key": "idempotencyKey",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "201 the first time. Again with the same e-mail: 409 `identity.email_already_registered`; that is expected, go on with Login.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"displayName\": \"{{displayName}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('creates the account', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "The access token lives 15 minutes (Auth:Jwt:AccessTokenLifetime). When requests return 401, run Refresh.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('accessToken', body.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', body.refreshToken);",
+                  "}",
+                  "pm.test('returns tokens', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().accessToken).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Refresh token rotation (K14): every call returns a NEW refresh token and the old one stops working; this request saves the new one. Sending an already-used refresh token revokes every session of the user.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('accessToken', body.accessToken);",
+                  "  pm.collectionVariables.set('refreshToken', body.refreshToken);",
+                  "}",
+                  "pm.test('rotates the tokens', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Revokes the refresh token. The access token keeps working until it expires (JWTs cannot be taken back).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns the signed-in user', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Vehicles",
+      "item": [
+        {
+          "name": "Nearby",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/vehicles/nearby?lat={{lat}}&lon={{lon}}&radiusM={{radiusM}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "vehicles",
+                "nearby"
+              ],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "{{lat}}"
+                },
+                {
+                  "key": "lon",
+                  "value": "{{lon}}"
+                },
+                {
+                  "key": "radiusM",
+                  "value": "{{radiusM}}"
+                },
+                {
+                  "key": "vehicleTypeId",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Optional: limit the search to one vehicle type"
+                }
+              ]
+            },
+            "description": "Answered from the Redis GEO set; if Redis is down, the same answer comes from PostGIS. Set radiusM to 1500 to see all 20 seeded Kadıköy vehicles; the maximum is Fleet:Geo:MaxRadiusM (3000)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('lists available vehicles, closest first', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const d = pm.response.json().vehicles.map(v => v.distanceM);",
+                  "  pm.expect(d).to.eql([...d].sort((a, b) => a - b));",
+                  "});",
+                  "const first = pm.response.json().vehicles[0];",
+                  "if (first) { pm.collectionVariables.set('vehicleTypeId', first.vehicleTypeId); pm.collectionVariables.set('vehicleId', first.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nearby - radius too large",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/vehicles/nearby?lat={{lat}}&lon={{lon}}&radiusM=999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "vehicles",
+                "nearby"
+              ],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "{{lat}}"
+                },
+                {
+                  "key": "lon",
+                  "value": "{{lon}}"
+                },
+                {
+                  "key": "radiusM",
+                  "value": "999999"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 with the error code in type', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().type).to.eql('fleet.invalid_search_radius');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nearby - without token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/vehicles/nearby?lat={{lat}}&lon={{lon}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "vehicles",
+                "nearby"
+              ],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "{{lat}}"
+                },
+                {
+                  "key": "lon",
+                  "value": "{{lon}}"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 without a bearer token', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Zones",
+      "item": [
+        {
+          "name": "Evaluate - Rıhtım (no rides)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/zones/evaluate?lat=40.9925&lon=29.0235&accuracyM=8&vehicleTypeId={{vehicleTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "zones",
+                "evaluate"
+              ],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "40.9925"
+                },
+                {
+                  "key": "lon",
+                  "value": "29.0235"
+                },
+                {
+                  "key": "accuracyM",
+                  "value": "8"
+                },
+                {
+                  "key": "vehicleTypeId",
+                  "value": "{{vehicleTypeId}}"
+                }
+              ]
+            },
+            "description": "A point on Kadıköy Rıhtım, the pedestrian zone of the sample feed: starting, ending and riding through are all forbidden. Needs the sample zones (Zones:Seed:Enabled, on in Development)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rıhtım forbids ending a ride', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const r = pm.response.json();",
+                  "  pm.expect(r.source).to.eql('zone');",
+                  "  pm.expect(r.rideEndAllowed).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Evaluate - service area",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/zones/evaluate?lat={{lat}}&lon={{lon}}&accuracyM=8&vehicleTypeId={{vehicleTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "zones",
+                "evaluate"
+              ],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "{{lat}}"
+                },
+                {
+                  "key": "lon",
+                  "value": "{{lon}}"
+                },
+                {
+                  "key": "accuracyM",
+                  "value": "8"
+                },
+                {
+                  "key": "vehicleTypeId",
+                  "value": "{{vehicleTypeId}}"
+                }
+              ]
+            },
+            "description": "The simulator's centre: inside the Kadıköy service area, 25 km/h."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('service area allows ending, 25 km/h', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const r = pm.response.json();",
+                  "  pm.expect(r.rideEndAllowed).to.eql(true);",
+                  "  pm.expect(r.maximumSpeedKph).to.eql(25);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Evaluate - just outside, GPS tolerance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/zones/evaluate?lat=40.96991&lon=29.0300&accuracyM=12&vehicleTypeId={{vehicleTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "zones",
+                "evaluate"
+              ],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "40.96991"
+                },
+                {
+                  "key": "lon",
+                  "value": "29.0300"
+                },
+                {
+                  "key": "accuracyM",
+                  "value": "12"
+                },
+                {
+                  "key": "vehicleTypeId",
+                  "value": "{{vehicleTypeId}}"
+                }
+              ]
+            },
+            "description": "10 m south of the service area: global_rules forbid ending, but 12 m GPS accuracy reaches the service area, so rideEndAllowed is true (ARCHITECTURE.md §9.3, K27). Try accuracyM=5 to see it flip to false."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ending forgiven within GPS accuracy', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const r = pm.response.json();",
+                  "  pm.expect(r.source).to.eql('global');",
+                  "  pm.expect(r.rideStartAllowed).to.eql(false);",
+                  "  pm.expect(r.rideEndAllowed).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Evaluate - negative accuracy",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/zones/evaluate?lat={{lat}}&lon={{lon}}&accuracyM=-1&vehicleTypeId={{vehicleTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "zones",
+                "evaluate"
+              ],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "{{lat}}"
+                },
+                {
+                  "key": "lon",
+                  "value": "{{lon}}"
+                },
+                {
+                  "key": "accuracyM",
+                  "value": "-1"
+                },
+                {
+                  "key": "vehicleTypeId",
+                  "value": "{{vehicleTypeId}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 zones.invalid_accuracy', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().type).to.include('zones.invalid_accuracy');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Evaluate - without token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/zones/evaluate?lat={{lat}}&lon={{lon}}&accuracyM=8&vehicleTypeId={{vehicleTypeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "zones",
+                "evaluate"
+              ],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "{{lat}}"
+                },
+                {
+                  "key": "lon",
+                  "value": "{{lon}}"
+                },
+                {
+                  "key": "accuracyM",
+                  "value": "8"
+                },
+                {
+                  "key": "vehicleTypeId",
+                  "value": "{{vehicleTypeId}}"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 without a bearer token', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Payment methods",
+      "item": [
+        {
+          "name": "Add card (tok_visa)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payment-methods",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payment-methods"
+              ]
+            },
+            "description": "Registers a card by its payment-provider token (fake provider test tokens: tok_visa, tok_mastercard, tok_decline). The first card becomes the default. 201 the first time; 200 with the same card when sent again.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"token\": \"tok_visa\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('card registered (201) or already there (200)', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "  pm.expect(pm.response.json().last4).to.eql('4242');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add card again (same token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payment-methods",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payment-methods"
+              ]
+            },
+            "description": "Same token as above: returns the existing card with 200 instead of creating a second one.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"token\": \"tok_visa\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('same card returned with 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add declining card (tok_decline)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payment-methods",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payment-methods"
+              ]
+            },
+            "description": "Registers, but every pre-authorization on it is declined (PaymentAuthorizationFailed with reason 'declined'). Not the default if a card already exists.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"token\": \"tok_decline\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('declining card registered', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List cards",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/payment-methods",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payment-methods"
+              ]
+            },
+            "description": "The signed-in rider's cards, default first."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('lists cards, default first', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const cards = pm.response.json().paymentMethods;",
+                  "  pm.expect(cards[0].isDefault).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add card - unknown token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payment-methods",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payment-methods"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"token\": \"tok_unknown\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 billing.invalid_card_token', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().type).to.include('billing.invalid_card_token');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List cards - without token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/payment-methods",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payment-methods"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 without a bearer token', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Rentals",
+      "description": "Renting a scooter (step 4.2). Order: Auth › Register/Login, Payment methods › Add card, Vehicles › Nearby (sets vehicleId), then these.",
+      "item": [
+        {
+          "name": "Rent vehicle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rentals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rentals"
+              ]
+            },
+            "description": "Rents {{vehicleId}} (set by Vehicles › Nearby). Needs a card (Payment methods › Add card). A new Idempotency-Key is generated for every send. 202 with status payment_pending; then poll 'Get rental' until unlock_pending (payment held, unlock sent) or cancelled. 409 rentals.vehicle_already_rented / rentals.user_has_open_rental, 422 rentals.ride_start_not_allowed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"vehicleId\": \"{{vehicleId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('accepted (202) as payment_pending', () => {",
+                  "  pm.response.to.have.status(202);",
+                  "  pm.expect(pm.response.json().status).to.eql('payment_pending');",
+                  "});",
+                  "pm.collectionVariables.set('rentalId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rent vehicle again (same Idempotency-Key)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rentals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rentals"
+              ]
+            },
+            "description": "Sends the previous request again with the same Idempotency-Key, like a double tap or a retry after a lost response: the first answer comes back and no second rental is created.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"vehicleId\": \"{{vehicleId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('the same rental is returned', () => {",
+                  "  pm.response.to.have.status(202);",
+                  "  pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('rentalId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get rental",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/rentals/{{rentalId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rentals",
+                "{{rentalId}}"
+              ]
+            },
+            "description": "The signed-in rider's rental. Poll after 'Rent vehicle': payment_pending → unlock_pending → active once the scooter confirms the unlock (startedAt is set). Without an ack before unlockDeadline it becomes unlock_failed (failureReason timeout or rejected); a failed payment gives cancelled. Another rider's rental answers 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('rental found', () => pm.response.to.have.status(200));",
+                  "pm.test('status is known', () => pm.expect(pm.response.json().status).to.be.oneOf(['payment_pending','unlock_pending','active','cancelled','unlock_failed']));",
+                  "pm.test('active rentals have startedAt', () => { const r = pm.response.json(); if (r.status === 'active') { pm.expect(r.startedAt).to.be.a('string'); } });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rent vehicle without Idempotency-Key (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rentals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rentals"
+              ]
+            },
+            "description": "The Idempotency-Key header is required: without it the API refuses with 400 rentals.idempotency_key_required.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"vehicleId\": \"{{vehicleId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 idempotency_key_required', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().type).to.eql('rentals.idempotency_key_required');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Runs every check (PostgreSQL, Redis, RabbitMQ) and shows each one's status.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Live",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health/live",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health",
+                "live"
+              ]
+            },
+            "description": "Only says the process is up; no dependency is checked (Kubernetes liveness probe in 7.2).",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Telemetry",
+      "description": "The separate Telemetry service (port 8081). Internal endpoints, no authentication.",
+      "item": [
+        {
+          "name": "List devices",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{telemetryBaseUrl}}/devices",
+              "host": [
+                "{{telemetryBaseUrl}}"
+              ],
+              "path": [
+                "devices"
+              ]
+            },
+            "description": "Every scooter that has an MQTT broker user (created when Fleet registers the vehicle). The simulator reads this list to know which scooters to play. No secrets: a device password can only be derived with the provisioning secret.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{telemetryBaseUrl}}/health",
+              "host": [
+                "{{telemetryBaseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "PostgreSQL and broker access (roles and service user set up on the broker).",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

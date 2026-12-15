@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <UserSecretsId>escootersharing-telemetry</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AspNetCore.HealthChecks.NpgSql" />
+    <PackageReference Include="AspNetCore.HealthChecks.Redis" />
+    <PackageReference Include="MQTTnet" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Design-time only: lets `dotnet ef migrations add` work; PrivateAssets keeps it out of consumers. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!-- A separate service: BuildingBlocks and its own contracts only, never a monolith project (CLAUDE.md). -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\BuildingBlocks\EScooterSharing.BuildingBlocks.Infrastructure\EScooterSharing.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\EScooterSharing.Telemetry.Contracts\EScooterSharing.Telemetry.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

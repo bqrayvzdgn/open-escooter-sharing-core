@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\EScooterSharing.BuildingBlocks.Contracts\EScooterSharing.BuildingBlocks.Contracts.csproj" />
+    <!-- Prices are per vehicle type and payment methods per user; .Contracts-to-.Contracts references are allowed. -->
+    <ProjectReference Include="..\..\Fleet\EScooterSharing.Modules.Fleet.Contracts\EScooterSharing.Modules.Fleet.Contracts.csproj" />
+    <ProjectReference Include="..\..\Identity\EScooterSharing.Modules.Identity.Contracts\EScooterSharing.Modules.Identity.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

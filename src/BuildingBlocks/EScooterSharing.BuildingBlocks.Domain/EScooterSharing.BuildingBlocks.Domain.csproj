@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\EScooterSharing.BuildingBlocks.Contracts\EScooterSharing.BuildingBlocks.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>
