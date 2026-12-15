@@ -1,13 +1,17 @@
 # 03 — Alan modelleme
 
 **Aşama:** 3/5 (Vizyon → Gereksinimler → **Alan modelleme** → Sistem tasarımı → Mevcut kodla karşılaştırma)
-**Durum:** Taslak, proje sahibinin onayını bekliyor
-**Tarih:** 2026-12-14
+**Durum:** Onaylandı (2026-12-14); inceleme bulgularıyla güncellendi (2026-12-15, [review-01-04.md](review-01-04.md))
 **Girdi:** [01-vision.md](01-vision.md), [02-requirements.md](02-requirements.md)
 
 Bu aşama alanı *iş diliyle* modeller: hangi olaylar olur, hangi kurallar onları tetikler, hangi sınırlar içinde tutarlı kalırlar. Teknoloji, modülün mü servisin mi olacağı, veritabanı ve mesajlaşma 4. aşamanın işidir.
 
-Yöntem: tek kişilik bir **event storming** (büyük resim + süreç seviyesi), ardından bounded context'lerin çıkarılması ve bir context map. Normalde alan uzmanlarıyla yapılan bir atölyedir. Burada "alan uzmanı" 02'deki gereksinimler ve yönetmeliktir.
+**Yöntem:**
+1. Tek kişilik bir **event storming**: önce büyük resim, sonra süreç seviyesi.
+2. Bounded context'lerin çıkarılması.
+3. Bir context map.
+
+Normalde event storming alan uzmanlarıyla yapılan bir atölyedir. Burada "alan uzmanı" 02'deki gereksinimler ve yönetmeliktir.
 
 ---
 
@@ -22,63 +26,83 @@ Olaylar geçmiş zamandadır ve zaman sırasıyla, akışlara göre gruplanmış
 - 🟨 **Aktör:** komutu veren kişi ya da sistem.
 - 🟥 **Sıcak nokta:** çözülmesi gereken çatışma ya da belirsizlik.
 
-### 1.1 Sürücünün katılımı (FR-ID-01…03, FR-PY-02)
-🟨 Sürücü → 🟦 Kayıt ol → 🟧 *Sürücü kaydoldu* → 🟦 Sözleşmeyi onayla → 🟧 *Sözleşme onaylandı (sürüm v)* → 🟦 Yaşını doğrula → 🟧 *Yaş doğrulandı* / 🟧 *Yaş reddedildi* → 🟦 Ödeme yöntemi ekle → 🟧 *Ödeme yöntemi eklendi*
+### 1.1 Sürücünün katılımı (FR-ID-01…03, FR-ID-06, FR-ID-07, FR-PY-08)
+🟨 Sürücü → 🟦 Giriş yap (kimlik sağlayıcıda) → 🟦 Hesap aç → 🟧 *Hesap açıldı* → 🟦 Telefonu doğrula → 🟧 *Telefon doğrulandı* → 🟦 Sözleşmeyi onayla → 🟧 *Sözleşme onaylandı (sürüm v)* → 🟦 Yaşını doğrula → 🟧 *Yaş doğrulandı* / 🟧 *Yaş reddedildi* → 🟦 Ödeme yöntemi ekle → 🟧 *Ödeme yöntemi eklendi*
 
-🟪 **Kiralamaya uygunluk:** Sözleşme onaylı + yaş ≥ 15 + geçerli ödeme yöntemi + borç yok → sürücü *kiralamaya uygun* olur.
+🟪 **Kiralamaya uygunluk:** sözleşme onaylı + yaş uygun + telefon doğrulanmış + geçerli ödeme yöntemi + açık borç yok.
 
-### 1.2 Aracın hizmete girmesi (FR-FL-01, FR-FL-05)
-🟨 Operasyon → 🟦 Aracı kaydet → 🟧 *Araç kaydedildi* → 🟧 *Cihaz kimlik bilgisi üretildi* → 🟨 Saha → 🟦 Aracı sahaya yerleştir → 🟧 *Araç hizmete verildi*
+### 1.2 Aracın hizmete girmesi (FR-FL-01, FR-FL-05, FR-DV-06)
+🟨 Operasyon → 🟦 Aracı kaydet → 🟧 *Araç kaydedildi* → 🟦 Cihaz eşle → 🟧 *Cihaz araca eşlendi* → 🟧 *Cihaz kimlik bilgisi üretildi* (Cihaz iletişimi) → 🟨 Saha → 🟦 Aracı sahaya yerleştir → 🟧 *Araç hizmete verildi*
 
-🟪 Batarya < %20 ise hizmete verilemez (yönetmelik 16(17)).
+🟪 Batarya eşiğin (%20) altındaysa hizmete verilemez.
 
-### 1.3 Kiralama: mutlu yol (FR-RT-01…04, FR-PY-02, FR-PY-03)
-🟨 Sürücü → 🟦 Aracı kirala → 🟧 *Kiralama istendi* → 🟧 *Araç kiralamaya ayrıldı* → 🟧 *Ödeme ön provizyonu alındı* → 🟦 Kilidi aç (cihaza) → 🟧 *Kilit açıldı (cihaz onayı)* → 🟧 *Yolculuk başladı*
+🟦 Cihazı değiştir → 🟧 *Cihaz değişti* → eski cihazın kimlik bilgisi iptal edilir, yenisi üretilir.
+
+### 1.3 Kiralama: mutlu yol (FR-RT-01…04, FR-RT-11, FR-PY-02, FR-PY-03)
+🟨 Sürücü → 🟦 Aracı kirala → 🟧 *Kiralama istendi* + 🟧 *Araç tahsis edildi* (aynı anda) → 🟧 *Ön provizyon alındı* → 🟦 Kilidi aç (cihaza) → 🟧 *Kilit açıldı (cihaz onayı)* → 🟧 *Yolculuk başladı*
 
 … yolculuk sürer, cihaz konum gönderir …
 
-🟨 Sürücü → 🟦 Yolculuğu bitir → 🟧 *Bitiş kabul edildi* (bitiş anı sabitlendi) → 🟦 Kilitle (cihaza) → 🟧 *Kilitlendi (cihaz onayı)* → 🟧 *Yolculuk bitti* → 🟧 *Ücret hesaplandı* → 🟧 *Ödeme tahsil edildi* → 🟧 *Fatura kesildi* → 🟧 *Araç serbest bırakıldı*
+🟨 Sürücü → 🟦 Yolculuğu bitir → 🟧 *Bitiş kabul edildi* (bitiş anı sabitlendi) → 🟦 Kilitle (cihaza) → 🟧 *Kilitlendi (cihaz onayı)* → 🟧 *Yolculuk bitti* + 🟧 *Tahsis bırakıldı* (aynı anda) → 🟧 *Ücret hesaplandı* → 🟧 *Ödeme tahsil edildi* → 🟧 *Fatura kesildi*
 
-### 1.4 Kiralama: aksayan yollar (FR-RT-01, FR-RT-05, FR-RT-08, FR-ZN-05, FR-PY-06)
-- 🟧 *Ön provizyon reddedildi* → 🟧 *Kiralama iptal edildi* → 🟧 *Araç serbest bırakıldı*
-- 🟧 *Kilit açma zaman aşımına uğradı* / 🟧 *Cihaz kilit açmayı reddetti* → 🟧 *Kiralama başarısız* → 🟧 *Provizyon bırakıldı* → 🟧 *Araç serbest bırakıldı*
+Tahsis yolculuk bitince bırakılır; araç, ödemenin sonucunu beklemeden yeniden kiralanabilir.
+
+### 1.4 Kiralama: aksayan yollar
+- 🟧 *Ön provizyon reddedildi* → 🟧 *Kiralama iptal edildi* + 🟧 *Tahsis bırakıldı*
+- 🟧 *Kilit açma zaman aşımına uğradı* / 🟧 *Cihaz kilit açmayı reddetti* → 🟧 *Kiralama başarısız* + 🟧 *Tahsis bırakıldı* → 🟧 *Provizyon bırakıldı*
 - 🟧 *Kilit onayı geç geldi* (kiralama zaten başarısız) → 🟪 Telafi: kilitle → 🟧 *Telafi kilidi gönderildi*
-- 🟧 *Bitiş reddedildi (bölge)*: sürücüye neden ve en yakın izinli alan döner, yolculuk sürer
-- 🟧 *Kilit onayı gelmedi* → 🟧 *Yolculuk çevrimdışı bitti* → ücret yine bitiş anına göre → 🟪 Cihaz geri gelince kilitlenmeli
-- 🟨 Destek → 🟦 Yolculuğu zorla bitir → 🟧 *Yolculuk zorla bitirildi*
+- 🟧 *Bitiş reddedildi (bölge)*: sürücüye neden ve en yakın izinli alan döner, yolculuk sürer (FR-ZN-05)
+- 🟧 *Bitiş anında konum eski* → 🟦 Konum iste (cihaza) → 🟧 *Taze konum alındı* → normal bitiş kontrolü. Ya da 🟧 *Taze konum gelmedi* → 🟧 *Bitiş kabul edildi (konum doğrulanamadı)* → 🟪 Kontrol görevi aç (FR-RT-09)
+- 🟧 *Kilit onayı gelmedi* → 🟧 *Yolculuk çevrimdışı bitti* + 🟧 *Tahsis bırakıldı*. Ücret yine bitiş anına göre. 🟪 Araç kilitlenene kadar "kilit bekliyor" (FR-RT-05)
+- 🟧 *Cihaz kilitlemeyi reddetti (hareket ediyor)* → 🟪 Araç durunca kilit yeniden denenir (FR-DV-07)
+- 🟧 *Bitişten sonra hareket algılandı* → 🟪 Operasyonu uyar + vaka aç (FR-RT-10)
+- 🟨 Destek → 🟦 Yolculuğu zorla bitir (bitiş anı seçilerek) → 🟧 *Yolculuk zorla bitirildi* (FR-RT-08)
+- 🟧 *Ücret provizyona yaklaştı* → 🟦 Ek provizyon al → 🟧 *Ek provizyon alındı* / 🟧 *Ek provizyon reddedildi* (FR-PY-09)
 - 🟧 *Tahsilat başarısız* → 🟧 *Borç kaydedildi* → 🟪 Borçlu sürücü kiralamaya uygun değildir
 
-### 1.5 Yolculuk sırasında bölge (FR-ZN-03, FR-DV-05)
-🟧 *Konum alındı* → 🟪 Bölge değerlendirmesi →
-- 🟧 *Kısıtlı bölgeye yaklaşıldı* → 🟦 Sesli uyarı ver → 🟧 *Uyarı verildi*
-- 🟧 *Kısıtlı bölgeye girildi* → 🟦 Hızı kademeli düşür → 🟧 *Hız sınırı uygulandı*
-- 🟧 *Kısıtlı bölgeden çıkıldı* → 🟦 Hız sınırını kaldır → 🟧 *Hız sınırı kaldırıldı*
+### 1.5 Yolculuk sırasında bölge ve devrilme (FR-ZN-03, FR-DV-05, FR-RP-06, FR-IN-03)
+Cihaz, yüklü bölge setine göre kendisi karar verir (04 ADR-007):
+- 🟧 *Kısıtlı bölgeye yaklaşıldı* → sesli uyarı
+- 🟧 *Kısıtlı bölgeye girildi* → kademeli yavaşlama
+- 🟧 *Kısıtlı bölgeden çıkıldı* → sınır kalkar
 
-🟧 *Devrilme algılandı* → 🟧 *Kaza adayı kaydedildi* → 🟪 Sürücüyle iletişime geç (destek)
+Sunucu aynı kuralı konumlarla bağımsız olarak denetler: 🟧 *Konum değişti* → 🟪 Bölge denetimi → 🟧 *Bölge ihlali tespit edildi* → 🟦 Hız sınırı uygula (cihaza, süreli).
+
+Devrilme:
+- 🟧 *Devrilme algılandı (yolculukta)* → 🟧 *Kaza vakası açıldı* → 🟪 Desteği anında uyar (telefon numarasıyla) → 🟪 Muayene görevi aç
+- 🟧 *Devrilme algılandı (park hâlinde)* → 🟪 "Aracı kaldır" görevi aç; sürücüyle iletişim yok
 
 ### 1.6 Cihaz ve bağlantı (FR-DV-01…04)
-🟧 *Telemetri alındı* → 🟧 *Son durum güncellendi* · 🟧 *Tekrarlanan mesaj atlandı* · 🟧 *Eski mesaj geçmişe yazıldı*
-🟧 *Cihaz bağlantısı koptu* → 🟧 *Cihaz bağlantısı geri geldi* → 🟧 *Çevrimdışı konumlar alındı*
-🟦 Komut gönder → 🟧 *Komut gönderildi* → 🟧 *Komut onaylandı* / 🟧 *Komut reddedildi* / 🟧 *Komutun süresi doldu*
+- 🟧 *Telemetri alındı* → 🟧 *Son durum güncellendi* · 🟧 *Tekrarlanan mesaj atlandı* · 🟧 *Eski mesaj geçmişe yazıldı*
+- 🟧 *Cihaz bağlantısı koptu* → 🟧 *Cihaz bağlantısı geri geldi* → 🟧 *Çevrimdışı konumlar alındı* → 🟪 Bekleyen komutlar yeniden gönderilir
+- 🟦 Komut gönder → 🟧 *Komut gönderildi* → 🟧 *Komut onaylandı* / 🟧 *Komut reddedildi (neden)* / 🟧 *Komutun süresi doldu*
+- 🟧 *Bölge seti yayınlandı* → 🟪 Cihazlara yeni set dağıtılır → cihaz telemetride yüklü set sürümünü bildirir
 
-### 1.7 Saha operasyonu (FR-OP-01…06)
-🟪 Politikalar (otomatik görev üretimi, FR-OP-04):
+### 1.7 Saha operasyonu (FR-OP-01…07)
+🟪 Otomatik görev politikaları (FR-OP-04):
 
-| Tetikleyen olay | Koşul | Görev | Son tarih |
-|---|---|---|---|
-| *Batarya bildirildi* | Kiralamada değil ve batarya < eşik | Batarya değişimi | Ayarlanabilir (yasal değil) |
-| *Uygunsuz park bildirildi* (operasyon, vatandaş şikâyeti) | — | Toplama | **2 saat** (16(13)) |
-| *Araç izinli alan dışında park edildi* (ör. çevrimdışı bitiş) | — | Geri getirme | **48 saat** (16(1)) |
-| *Cihaz bağlantısı koptu* | Kiralamada değil, X saatten uzun sürdü | Aracı bul | Ayarlanabilir |
-| *Kaza adayı kaydedildi* | — | Muayene | Ayarlanabilir |
+| Tetikleyen olay | Koşul | Görev | Son tarih | Kendiliğinden kapanır (FR-OP-07) |
+|---|---|---|---|---|
+| *Batarya değişti* | Kiralamada değil ve batarya < eşik | Batarya değişimi | Ayarlanabilir | Batarya eşiğin üstüne çıkarsa |
+| *Uygunsuz park vakası açıldı* (destek) ya da operasyon kararı | — | Toplama | [TR] **2 saat** | Araç kiralanıp taşınırsa |
+| *Konum değişti* | Hizmet alanı dışında, konum taze | Geri getirme | [TR] **48 saat** | Araç hizmet alanına dönerse |
+| *Cihaz bağlantısı koptu* | Kiralamada değil, ayarlanan süreden uzun | Aracı bul | Ayarlanabilir | Bağlantı geri gelirse |
+| *Bitiş kabul edildi (konum doğrulanamadı)* | — | Kontrol | Ayarlanabilir | Taze konum izinli alandaysa |
+| *Kaza vakası açıldı* | — | Muayene | Ayarlanabilir | Hayır |
+| *Devrilme algılandı (park hâlinde)* | — | Aracı kaldır | Ayarlanabilir | Araç dik konuma gelirse |
 
-🟨 Operasyon → 🟦 Görev ata → 🟧 *Görev atandı* → 🟨 Saha → 🟦 Görevi üstlen → 🟧 *Araç göreve ayrıldı* → 🟦 Görevi tamamla → 🟧 *Görev tamamlandı* → 🟧 *Araç serbest bırakıldı* (ya da 🟧 *Araç bakıma alındı*)
+Görev akışı:
 
-🟧 *Görevin son tarihi yaklaştı* / 🟧 *Görevin son tarihi geçti* → 🟪 Operasyonu uyar (FR-NT-02)
+🟨 Operasyon → 🟦 Görev ata → 🟧 *Görev atandı* → 🟨 Saha → 🟦 Görevi üstlen → 🟧 *Görev üstlenildi* + 🟧 *Araç tahsis edildi* (aynı anda) → 🟦 Görevi tamamla → 🟧 *Görev tamamlandı* + 🟧 *Tahsis bırakıldı, hizmet durumu X* (aynı anda)
 
-### 1.8 Veri paylaşımı ve raporlama (FR-RP-01…04, FR-GB-01)
-🟧 *Konum alındı* → 🟪 U-Net sıklık kuralı (yolculukta 3 dk, bitişte 10 dk içinde, park halinde her değişimde) → 🟧 *U-Net bildirimi kuyruğa alındı* → 🟧 *U-Net bildirimi gönderildi* / 🟧 *U-Net bildirimi gecikti*
-🟧 *Ay kapandı* → 🟧 *Aylık kaza ve şikâyet raporu üretildi*
+- 🟧 *Görevin son tarihi yaklaştı* / 🟧 *Görevin son tarihi geçti* → 🟪 Operasyonu uyar (FR-NT-02)
+- 🟨 Saha → 🟦 Kilidi aç: yalnızca araç bu görevliye tahsisliyken (FR-OP-06)
+
+### 1.8 Veri paylaşımı ve raporlama (FR-RP-01…06, FR-GB-01)
+- 🟧 *Konum değişti* → 🟪 U-Net sıklık kuralı (yolculukta 3 dk, bitişte 10 dk içinde, park hâlinde değişim eşiğini aşınca) → 🟧 *U-Net gönderimi kuyruğa alındı* → 🟧 *U-Net gönderimi yapıldı* / 🟧 *U-Net gönderimi gecikti*
+- 🟧 *Yolculuk başladı* → 🟪 Sözleşme verisi U-Net'e (FR-RP-05)
+- 🟧 *Bölge ihlali tespit edildi* → raporlanabilir kayıt (FR-RP-06)
+- 🟧 *Ay kapandı* (Europe/Istanbul) → 🟧 *Aylık kaza ve şikâyet raporu üretildi*
 
 ### 1.9 Sıcak noktalar 🟥
 
@@ -86,11 +110,13 @@ Storming'in asıl çıktısı bunlar. Her biri §3'te bir karara bağlanır.
 
 | # | Sıcak nokta | Neden sorun |
 |---|---|---|
-| S1 | **Aracı kim "tutuyor"?** Kiralama da saha görevi de aynı aracı istiyor. Sürücü kilidi açarken saha görevlisi aynı aracı üstlenebilir | "Görevdeki araç kiralanamaz" (FR-OP-03) ile "çift kiralama yok" (FR-RT-02) **aynı değişmez**: araç aynı anda tek bir sahibe ait. Bu değişmez tek bir yerde korunmalı |
-| S2 | **Araç durumunun sahibi kim?** Filo, kiralama, saha ve bağlantı aynı "durum" alanını değiştirmek istiyor | Dört yazan tek bir alan = çakışan güncellemeler, kimsenin tam bilmediği kurallar |
-| S3 | Aynı araç için birden fazla otomatik görev (düşük batarya + uygunsuz park) | Saha ekibi aynı araca iki kez gider |
+| S1 | **Aracı kim "tutuyor"?** Kiralama da saha görevi de aynı aracı istiyor | "Görevdeki araç kiralanamaz" (FR-OP-03) ile "çift kiralama yok" (FR-RT-02) **aynı değişmez**: araç aynı anda tek bir sahibe ait. Bu değişmez tek bir yerde korunmalı |
+| S2 | **Araç durumunun sahibi kim?** Filo, kiralama, saha ve cihaz iletişimi aynı "durum" alanını değiştirmek istiyor | Dört yazan tek bir alan = çakışan güncellemeler |
+| S3 | Aynı araç için birden fazla otomatik görev | Saha ekibi aynı araca iki kez gider |
 | S4 | Çevrimdışı biten yolculukta araç nerede? | Son bilinen konum eski olabilir; 48 saat kuralı yanlış tetiklenebilir |
-| S5 | U-Net bildirimi ham telemetri mi, yolculuk olayı mı? | Hangi context'in sorumluluğunda olduğunu belirler |
+| S5 | U-Net gönderimi ham telemetri mi, yolculuk olayı mı? | Sorumluluğun hangi context'te olduğunu belirler |
+| S6 | Bitiş anında konum eskiyse bitiş izni neye göre verilir? | Sürücü bitiremez ve ödemeye devam eder (FR-RT-05 ile FR-ZN-05 çatışır) |
+| S7 | Çevrimdışı biten araç fiziksel olarak açık | Sürücü binmeye devam edebilir; kilit hareket eden araca ulaşabilir |
 
 ## 2. Ortak dil (ubiquitous language)
 
@@ -99,74 +125,101 @@ Kod İngilizce, dokümanlar Türkçe. Aynı kavram her yerde aynı adla geçer.
 | Türkçe | Kod (İngilizce) | Anlamı |
 |---|---|---|
 | Araç | Vehicle | Kiralanan fiziksel scooter |
-| Cihaz | Device | Araçtaki IoT modülü; araçla 1:1 ama ayrı bir kavram (cihaz değiştirilebilir) |
-| Tahsis | Vehicle allocation | Aracın o anda **kime ait olduğu**: bir kiralamaya ya da bir göreve. Aynı anda en fazla bir tane |
-| Kiralama | Rental | Sürücünün aracı istemesinden ücretin kesilmesine kadarki süreç |
+| Cihaz | Device | Araçtaki IoT modülü; araçla eşlenir ama ayrı bir kavramdır (cihaz değiştirilebilir) |
+| Cihaz kimlik bilgisi | Device credential | Cihazın aracıya bağlanırken kullandığı gizli bilgi |
+| Tahsis | Allocation | Aracın o anda **kime ait olduğu**: bir kiralamaya ya da bir göreve. Aynı anda en fazla bir tane |
+| Tahsis fazı | Allocation phase | Kiralama tahsisinin aşaması: `reserved` (kilit açılmadı) ya da `on_trip` |
+| Kiralama | Rental | Sürücünün aracı istemesinden yolculuğun kapanmasına kadarki süreç. Ücret ve tahsilat Ödeme'nin işi |
 | Yolculuk | Trip | Kiralamanın, kilit açılmasından bitişe kadarki kısmı |
-| Bitiş anı | End time | Sürücünün bitir'e bastığı an; ücret buna göre hesaplanır, kilit onayına göre değil |
+| Bitiş anı | End time | Sürücünün bitir'e bastığı an (zorla bitişte destek seçer); ücret buna göre hesaplanır |
+| Kilit bekliyor | Lock pending | Yolculuğu bitmiş ama telemetrisi hâlâ "kilitsiz" diyen araç |
 | Bölge | Zone | Belediyenin çizdiği alan ve kuralları |
+| Hizmet alanı | Service area | Operatörün çalışmaya izinli olduğu bölge |
 | Bölge seti | Zone set | Bir anda yürürlükte olan bölgelerin sürümlü bütünü |
 | Görev | Task | Saha ekibinin bir araç üzerinde yapacağı iş |
-| Son tarih | Due by | Görevin yasal ya da operasyonel olarak bitmesi gereken an |
-| Provizyon | Pre-authorization | Karttan tutarı çekmeden bloke etme |
-| Tahsilat | Capture / Charge | Gerçek para çekimi |
+| Son tarih | Due by | Görevin bitmesi gereken an |
+| Provizyon | Authorization | Karttan tutarı çekmeden bloke etme |
+| Tahsilat | Capture | Gerçek para çekimi |
 | Borç | Debt | Başarısız tahsilattan kalan tutar |
-| Olay kaydı | Incident | Kaza, hasar ya da şikâyet kaydı |
-| Kiralamaya uygun | Eligible to rent | Sürücünün kiralama yapabilmesi için gereken koşulların tümü |
+| Vaka | Incident | Kaza, hasar ya da şikâyet kaydı |
+| Olay | Event | Alanda olmuş bir şey (event storming'in turuncu notu) |
+| Bildirim | Notification | Bir kişiye giden mesaj (e-posta, SMS, push). U-Net'e giden veri "gönderim"dir, bildirim değildir |
+| Kiralamaya uygun | Eligible to rent | Sürücünün kiralama yapabilmesi için gereken koşulların tümü (FR-ID-07) |
 | Hizmette | In service | Aracın filoda aktif olması (kiralanabilir olmasından farklı) |
+
+Aynı olay tek adla anılır: *Konum değişti* (filtrelenmiş konum), *Batarya değişti*, *Tahsis bırakıldı*.
 
 ## 3. Sıcak noktaların çözümü
 
 ### 3.1 S1 + S2: Tahsis ve araç durumu
 
-Burada üç yol değerlendirildi:
+Üç yol değerlendirildi:
 
 | Yol | Nasıl çalışır | Bedeli |
 |---|---|---|
-| **A. Tek tahsis, filoda (seçilen)** | "Araç aynı anda en fazla bir sahibe ait" değişmezi **Filo**'daki tek bir kavramda (tahsis) tutulur. Kiralama da görev de aracı Filo'dan *tahsis ederek* alır. Tahsis ya tamamen olur ya hiç olmaz. Kiralama "araç benim mi?" sorusunu kendisi cevaplamaz | Kiralama ve saha, araç alırken Filo'ya senkron sorar. Filo bu yüzden kritik yolda |
-| B. Her context kendi kilidini tutar | Kiralama kendi "açık kiralama" kısıtını, saha kendi "açık görev" kısıtını tutar. Diğerini olaylarla öğrenir | İkisinin arasında bir yarış penceresi kalır (sürücü ve görevli aynı saniyede). Telafi gerekir: biri sonradan geri alınır. Kullanıcı açısından "kilit açıldı, sonra iptal oldu" |
-| C. Kiralama her zaman kazanır | Görev aracı yalnızca "yumuşak" işaretler. Kiralama gelirse görev bekler | Bakımdaki arızalı bir araç kiralanabilir hâle gelir; güvenlik sorunu |
+| **A. Tek tahsis, Filo'da (seçilen)** | "Araç aynı anda en fazla bir sahibe ait" değişmezi **Filo**'daki tek bir kavramda (tahsis) tutulur. Kiralama da görev de aracı Filo'dan tahsis ederek alır. Tahsis ve sahibin kaydı **birlikte** oluşur: ya ikisi ya hiçbiri | Kiralama ve saha, araç alırken Filo'ya bağlıdır (04 ADR-006) |
+| B. Her context kendi kilidini tutar | Kiralama kendi "açık kiralama" kısıtını, saha kendi "açık görev" kısıtını tutar. Diğerini olaylarla öğrenir | Aynı saniyede gelen iki istekte yarış kalır; biri sonradan geri alınır ("kilit açıldı, sonra iptal oldu") |
+| C. Kiralama her zaman kazanır | Görev aracı yalnızca "yumuşak" işaretler | Bakımdaki arızalı bir araç kiralanabilir hâle gelir; güvenlik sorunu |
 
-**Neden A:** FR-RT-02 ve FR-OP-03 aynı değişmezin iki yüzü. Bir değişmez, bir sınırın içinde korunur (DDD'nin temel kuralı). Kıyı Mobilite'nin ölçeğinde (§4, 02) senkron bir tahsis çağrısı darboğaz değildir.
+**Neden A:** FR-RT-02 ve FR-OP-03 aynı değişmezin iki yüzü. Bir değişmez, bir sınırın içinde korunur.
+
+**Tahsisle birlikte değişenler:** Tahsisin bırakılması ile aracın yeni hizmet durumu (ör. bakımda) **tek adımda** değişir. Aksi hâlde arızalı araç arada kiralanabilir görünür (FR-OP-03).
 
 **Araç durumu (S2):** Tek bir "durum" alanı yerine araç durumu **bileşenlerden türetilir**. Her bileşenin tek bir sahibi vardır:
 
-| Bileşen | Sahibi | Değerler |
-|---|---|---|
-| Hizmet durumu | Filo | hizmette, bakımda, hizmet dışı |
-| Tahsis | Filo | yok, kiralama(id), görev(id) |
-| Bağlantı | Cihaz iletişimi | çevrimiçi, çevrimdışı (son görülme) |
-| Batarya, konum | Cihaz iletişimi | son değerler |
+| Bileşen | Sahibi | Değerler | Filo'ya nasıl gelir |
+|---|---|---|---|
+| Hizmet durumu | Filo | hizmette, depoda, bakımda, hizmet dışı | Filo'nun kendi verisi |
+| Tahsis ve fazı | Filo | yok · kiralama(id, `reserved` / `on_trip`) · görev(id) | Filo'nun kendi verisi; faz değişimini Kiralama tahsisle aynı yoldan yapar |
+| Bağlantı | Cihaz iletişimi | çevrimiçi, çevrimdışı (son görülme) | *Bağlantı koptu / geri geldi* olayı |
+| Konum (doğrulukla), batarya, kilit durumu | Cihaz iletişimi | son değerler ve zamanları | *Konum değişti*, *Batarya değişti* olayları; kilit durumu konumla birlikte gelir |
 
-**Kiralanabilir mi?** = hizmette **ve** tahsis yok **ve** çevrimiçi **ve** batarya ≥ eşik **ve** kiralamaya izinli bölgede.
+**Kiralanabilir mi?** = hizmette **ve** tahsis yok **ve** çevrimiçi **ve** kilitli **ve** batarya ≥ eşik **ve** hizmet alanında **ve** başlangıca izinli bölgede.
 
-MDS durumu (`available`, `reserved`, `on_trip`, `non_operational`, `non_contactable`...) da bu bileşenlerden **hesaplanan bir görünümdür**. MDS'yi kendi iç modelimiz yapmıyoruz, onu dışarıya konuşulan bir dil olarak kullanıyoruz (§5).
+**Kilit bekliyor** (S7) ayrı bir alan değildir: "tahsis yok ve kilit durumu = kilitsiz" türetmesidir. Telemetride kilit durumu "kilitli" olunca kendiliğinden kalkar. Komut onayına değil, aracın bildirdiği duruma bağlıdır.
+
+**MDS durumu** (`available`, `reserved`, `on_trip`, `non_operational`, `non_contactable`...) bu bileşenlerden hesaplanan bir görünümdür. Filo, türetilmiş durum her değiştiğinde **durum geçmişi**ne bir satır yazar (FR-FL-02). MDS iç modelimiz değil, dışarıya konuşulan bir dildir (§5).
 
 ### 3.2 S3: Görevlerin birleştirilmesi
 - Bir araçta **aynı türden** en fazla bir açık görev olabilir. Aynı tetikleyici tekrar gelirse yeni görev açılmaz.
-- Farklı türde açık görevler bir arada durabilir. Saha uygulaması bunları aynı ziyarette gösterir. Görevin son tarihi en sıkı kuraldan gelir.
-- Görev, saha görevlisi **üstlendiğinde** aracı tahsis eder, oluşturulduğunda değil. Böylece "düşük batarya" görevi açıldı diye araç hemen kiralanamaz hâle gelmez. Araç zaten kiralanabilirlik kuralından (batarya ≥ eşik) düşer.
+- Farklı türde açık görevler bir arada durabilir. Saha uygulaması bunları aynı ziyarette gösterir.
+- Görev, saha görevlisi **üstlendiğinde** aracı tahsis eder, oluşturulduğunda değil. "Düşük batarya" görevi açıldı diye araç hemen kiralanamaz hâle gelmez; zaten kiralanabilirlik kuralından (batarya ≥ eşik) düşer.
+- Tetikleyen koşul kalkınca otomatik görev "geçersiz" diye kapanır (§1.7 son sütun).
 
-### 3.3 S4: Çevrimdışı bitiş
-Çevrimdışı biten yolculukta konum, **son bilinen konum** olarak işaretlenir ve eski konumun yaşı da saklanır. "İzinli alan dışında" görevi (48 saat) yalnızca konum taze olduğunda açılır. Konum eskiyse "aracı bul" görevi açılır.
+### 3.3 S4: Çevrimdışı bitişten sonra
+Çevrimdışı biten yolculukta konum **son bilinen konum** olarak işaretlenir ve yaşı saklanır. "Hizmet alanı dışında" görevi (48 saat) yalnızca konum taze olduğunda açılır; konum eskiyse "aracı bul" ya da "kontrol" görevi açılır.
 
-### 3.4 S5: U-Net bildirimi
-U-Net'e yolculuk olayları değil, konum akışı gider (yönetmelik 16(2)). Bu yüzden U-Net, cihaz konumlarını ve yolculuk başlangıç/bitiş olaylarını dinleyen ayrı bir **Veri paylaşımı** context'inin işidir. Kiralama, U-Net'i bilmez.
+### 3.4 S5: U-Net gönderimi
+U-Net'e konum akışı ve yolculuğa bağlı sözleşme verisi gider (yönetmelik 16(2)). Bu iş, konum ve yolculuk olaylarını dinleyen ayrı bir **Veri paylaşımı** context'inindir. Kiralama U-Net'i bilmez.
+
+### 3.5 S6: Eski konumla bitiş
+1. Bitiş isteğinde aracın son konumunun yaşına bakılır. Eşik ayarlanabilir; varsayılan 15 sn.
+2. Konum eskiyse cihazdan anlık konum istenir ve kısa bir süre (varsayılan 5 sn) beklenir.
+3. Taze konum gelirse normal bölge kontrolü yapılır.
+4. Gelmezse bitiş **kabul edilir**: yolculuk "konum doğrulanamadı" diye işaretlenir, kontrol görevi açılır. Sürücünün telefon konumu yalnızca kanıt olarak kaydedilir; izin kararına girmez, çünkü telefon konumu değiştirilebilir.
+
+Gerekçe: Bitiremeyen sürücü para ödemeye devam eder (NFR-AVL-01). Yanlış yere bırakılmış bir aracın bedeli bir saha görevidir, sürücünün ödemeye devam etmesi değil.
+
+### 3.6 S7: Çevrimdışı biten araç açık
+- Kilit, aracın bildirdiği duruma bağlanır (§3.1 "kilit bekliyor").
+- Cihaz hareket hâlinde kilidi reddeder; sistem araç durunca yeniden dener (FR-DV-07).
+- Geri gelen konumlar bitişten sonra hareket gösterirse *Bitişten sonra hareket algılandı* olayı çıkar: operasyon uyarılır, vaka açılır (FR-RT-10). Ek ücret otomatik alınmaz.
 
 ## 4. Bounded context'ler
 
 | Context | Sorumluluğu | Tür | Gereksinimler |
 |---|---|---|---|
-| **Kimlik** (Identity) | Hesap, rol, sözleşme onayı, yaş doğrulama, kiralamaya uygunluk | Genel | FR-ID-* |
-| **Filo** (Fleet) | Araç kaydı, hizmet durumu, **tahsis**, türetilmiş araç durumu, filo bandı | **Çekirdek** | FR-FL-*, FR-OP-03, FR-RT-02 |
-| **Cihaz iletişimi** (Device Connectivity) | Telemetri alma, tekrar ve sıra, son durum, bağlantı takibi, komut teslimi | **Çekirdek** | FR-DV-* |
-| **Bölgeler** (Geofencing) | Bölge setleri ve sürümleri, kural değerlendirme, yolculuk sırasında bölge takibi ve hız kararı | **Çekirdek** | FR-ZN-* |
-| **Kiralama** (Rentals) | Kiralama süreci ve durum makinesi, bitiş anı, çevrimdışı ve zorla bitiş | **Çekirdek** | FR-RT-* |
-| **Ödeme** (Billing) | Fiyat planı, provizyon, ücret, tahsilat, fatura, borç, iade | Destekleyici | FR-PY-* |
+| **Kimlik doğrulama** | Giriş, oturum, token, roller | Genel (hazır çözüm) | FR-ID-01, FR-ID-04 |
+| **Hesap** (Accounts) | Sürücü hesabı, telefon, sözleşme onayı ve verisi, yaş, kiralamaya uygunluk | Destekleyici | FR-ID-02, 03, 05, 06, 07 |
+| **Filo** (Fleet) | Araç kaydı, cihaz eşleme, hizmet durumu, **tahsis**, türetilmiş araç durumu ve geçmişi, filo bandı | **Çekirdek** | FR-FL-*, FR-OP-03, FR-RT-02 |
+| **Cihaz iletişimi** (Device Connectivity) | Cihaz kimlik bilgisi, telemetri alma, tekrar ve sıra, son durum, bağlantı takibi, komut teslimi, bölge seti dağıtımı | **Çekirdek** | FR-DV-* |
+| **Bölgeler** (Geofencing) | Bölge setleri ve sürümleri, ilçe sınırları ve kotaları, kural değerlendirme, sunucu tarafı bölge denetimi | **Çekirdek** | FR-ZN-*, FR-RP-06 |
+| **Kiralama** (Rentals) | Kiralama süreci ve durum makinesi, bitiş anı, eski konum kuralı, çevrimdışı ve zorla bitiş, güzergâh özeti | **Çekirdek** | FR-RT-* |
+| **Ödeme** (Billing) | Fiyat planı ve sürümü, ödeme yöntemi token'ı, provizyon ve ek provizyon, ücret, tahsilat, fatura, borç, iade | Destekleyici | FR-PY-* |
 | **Saha operasyonu** (Field Operations) | Görev, atama, otomatik görev politikaları, son tarihler | **Çekirdek** | FR-OP-* |
-| **Olay kaydı** (Incidents) | Kaza, hasar, şikâyet kaydı ve durumu | Destekleyici | FR-IN-*, FR-DV-05 |
-| **Veri paylaşımı** (Data Sharing) | U-Net bildirimi, aylık rapor, MDS ve GBFS yayını | Destekleyici | FR-RP-*, FR-GB-*, FR-ZN-04 |
-| **Bildirim** (Notifications) | Şablon ve kanal; sürücüye ve operasyona bildirim | Genel | FR-NT-* |
+| **Vaka** (Incidents) | Kaza, hasar, şikâyet kaydı; kaza anı telemetri penceresi | Destekleyici | FR-IN-*, FR-DV-05 |
+| **Veri paylaşımı** (Data Sharing) | U-Net gönderimi, aylık rapor, GBFS yayını | Destekleyici | FR-RP-*, FR-GB-*, FR-ZN-04 |
+| **Bildirim** (Notifications) | Şablon ve kanal; sürücüye, operasyona ve desteğe bildirim | Genel | FR-NT-*, FR-IN-03 |
 
 **Tür ne demek:**
 - **Çekirdek:** Bu core'un asıl değerini taşır. Tasarım ve test emeği buraya gider.
@@ -175,8 +228,11 @@ U-Net'e yolculuk olayları değil, konum akışı gider (yönetmelik 16(2)). Bu 
 
 **Bilerek birleştirilmeyenler:**
 - *Kiralama + Ödeme:* Ödeme kuralları (provizyon, borç, iade) kiralamadan bağımsız değişir. Sağlayıcı değişimi kiralamayı etkilememeli.
-- *Filo + Cihaz iletişimi:* Cihaz iletişimi saniyede yüzlerce mesaj alır. Filo ise iş kararları verir. Yük profilleri ve değişme nedenleri farklı.
-- *Olay kaydı + Saha:* Olay kaydını destek açar, görevi saha yapar. Bir kaza bir muayene görevi doğurur, ama ikisi aynı şey değil.
+- *Filo + Cihaz iletişimi:* Cihaz iletişimi sürekli mesaj alır, Filo iş kararları verir. Yük profilleri ve değişme nedenleri farklı.
+- *Vaka + Saha:* Vakayı destek açar, görevi saha yapar. Bir kaza bir muayene görevi doğurur, ama ikisi aynı şey değil.
+- *Kimlik doğrulama + Hesap:* Giriş ve token her sistemde aynıdır (hazır çözüm); sözleşme, yaş ve uygunluk bu alana özgüdür.
+
+**Mevzuat profili:** [TR] işaretli kurallar (yaş eşiği, T.C. kimlik no, filo bandı, U-Net, yasal son tarihler) ilgili context'te kalır, ama değerleri ve dış adaptörleri Türkiye profilinden gelir (NFR-MNT-02).
 
 ## 5. Context map
 
@@ -185,126 +241,143 @@ flowchart LR
     subgraph Dis["Dış sistemler"]
         DEV[Scooter cihazı]
         PAY[Ödeme sağlayıcısı]
+        INV[e-Fatura sağlayıcısı]
         UNET[U-Net]
-        BEL[Belediye bölge verisi / GBFS]
+        BEL[Belediye bölge verisi]
         AGE[Yaş doğrulama]
         CH[E-posta / SMS / push]
+        PUB[Üçüncü taraf uygulamalar]
     end
 
-    ID[Kimlik]
+    AUTH[Kimlik doğrulama]
+    ACC[Hesap]
     FL[Filo]
     DC[Cihaz iletişimi]
     GF[Bölgeler]
     RT[Kiralama]
     BI[Ödeme]
     FO[Saha operasyonu]
-    IN[Olay kaydı]
+    IN[Vaka]
     DS[Veri paylaşımı]
     NT[Bildirim]
 
-    DEV <-->|ACL: MQTT protokolü| DC
+    DEV <-->|ACL: core cihaz protokolü / üretici adaptörü| DC
     PAY <-->|ACL| BI
-    AGE -->|ACL| ID
-    BEL -->|Published Language: GBFS| GF
+    INV <-->|ACL| BI
+    AGE -->|ACL| ACC
+    BEL -->|ACL: GeoJSON içe aktarma| GF
     DS -->|Conformist: U-Net biçimi| UNET
+    DS -->|Published Language: GBFS| PUB
     NT -->|ACL| CH
+    AUTH -->|Published Language: OIDC| ACC
 
-    DC -->|konum, batarya, bağlantı| FL
+    FL -->|cihaz eşlendi / değişti| DC
+    GF -->|bölge seti| DC
+    DC -->|konum, batarya, kilit, bağlantı| FL
     DC -->|konum| GF
     DC -->|konum| DS
     DC -->|komut sonucu| RT
-    GF -->|hız komutu isteği| DC
-    RT -->|kilit komutu isteği| DC
+    DC -->|komut sonucu| FO
+    DC -->|devrilme| IN
+    DC -->|devrilme, bağlantı| FO
+    GF -->|süreli hız komutu| DC
+    RT -->|kilit komutları, konum isteği| DC
+    FO -->|saha kilit komutları| DC
 
-    ID -->|kiralamaya uygun mu?| RT
+    ACC -->|kiralamaya uygun mu?| RT
+    BI -->|ödeme yöntemi, borç| ACC
     FL -->|tahsis| RT
     FL -->|tahsis| FO
-    GF -->|bitiş izni| RT
-    RT -->|yolculuk bitti| BI
-    BI -->|borç| ID
+    GF -->|başlangıç ve bitiş izni| RT
+    RT -->|kiralama istendi, yolculuk olayları| BI
+    BI -->|provizyon sonucu| RT
     RT -->|yolculuk olayları| DS
-    FL -->|araç durumu| FO
-    DC -->|bağlantı koptu, devrilme| FO
-    DC -->|devrilme| IN
+    ACC -->|sözleşme verisi| DS
+    RT -->|konum doğrulanamadı, bitişten sonra hareket| FO
+    RT -->|bitişten sonra hareket| IN
+    IN -->|kaza, uygunsuz park| FO
     IN -->|kaza, şikâyet| DS
-    RT & BI & FO --> NT
+    GF -->|bölge ihlali, bölge seti| DS
+    RT & BI & FO & IN --> NT
 ```
 
 **İlişki türleri:**
-- **ACL (Anti-Corruption Layer):** Dış dünyanın modeli (MQTT payload'ı, ödeme sağlayıcısının API'si) içeri sızmasın diye bir çeviri katmanı. Her dış sağlayıcının önünde bir tane var. NFR-OPS-03'ü bu karşılar.
-- **Published Language:** İki tarafın da uyduğu ortak bir standart. Bölge verisinde bu standart GBFS `geofencing_zones`.
+- **ACL (Anti-Corruption Layer):** Dış dünyanın modeli içeri sızmasın diye bir çeviri katmanı. Her dış sağlayıcının önünde bir tane var (NFR-OPS-03). Belediyenin bölge verisi GeoJSON olarak içeri alınır ve bizim modelimize çevrilir; alan adları için referans MDS Geography/Policy'dir.
+- **Published Language:** İki tarafın da uyduğu ortak bir standart. Dışarıya GBFS ile yayın yapılır; oturum açma OIDC ile.
 - **Conformist:** Karşı tarafın biçimine uyarız, çünkü pazarlık şansımız yok. U-Net'in biçimini İdare belirliyor.
-- **Upstream → downstream:** Diyagramdaki oklar bu yönde. Ok başındaki context, yukarıdaki context'in yayınladığı olayları ve cevapları kullanır.
+- **Upstream → downstream:** Oklar bu yönde. Ok başındaki context, yukarıdaki context'in yayınladığı olayları ya da cevapları kullanır.
 
 **Dikkat çeken iki şey:**
-1. **Filo artık merkezde.** Hem kiralama hem saha aracı Filo'dan tahsis ediyor (§3.1). Eski tasarımda bu rol Kiralama'daydı.
-2. **Cihaz iletişimi en çok bağlantısı olan context.** Beş context ondan veri alıyor. Bu yüzden ondan çıkan olayların sözleşmesi (§6) en dikkatli tasarlanacak arayüz.
+1. **Filo merkezde.** Hem Kiralama hem Saha aracı Filo'dan tahsis ediyor (§3.1).
+2. **Cihaz iletişimi en çok bağlantısı olan context.** Yedi context ondan veri alıyor (Filo, Bölgeler, Veri paylaşımı, Kiralama, Saha, Vaka, dolaylı olarak Bildirim). Ondan çıkan olayların sözleşmesi en dikkatli tasarlanacak arayüz.
 
-## 6. Context'ler arası olaylar (ilk liste)
+## 6. Context'ler arası olaylar
 
-Yalnızca context sınırını geçen olaylar. İç olaylar 4. aşamada.
+Yalnızca context sınırını geçen olaylar. Senkron okumalar (uygunluk, bölge izni, araç bilgisi) ve tahsis bu tabloda değil; 04 §4'te.
 
 | Yayınlayan | Olay | Dinleyenler |
 |---|---|---|
-| Kimlik | Sürücü kiralamaya uygun oldu / uygunluğunu kaybetti | Kiralama (okuma) |
-| Filo | Araç tahsis edildi / tahsis bırakıldı | Saha, Veri paylaşımı |
-| Filo | Araç hizmete verildi / bakıma alındı / hizmetten çıktı | Saha, Veri paylaşımı |
-| Cihaz iletişimi | Konum değişti (filtrelenmiş) | Filo, Bölgeler, Veri paylaşımı |
+| Hesap | Hesap açıldı | Bildirim (hoş geldin) |
+| Hesap | Sözleşme onaylandı | Veri paylaşımı (sözleşme verisinin hazır olduğu) |
+| Filo | Araç kaydedildi · cihaz eşlendi · cihaz değişti | Cihaz iletişimi (kimlik bilgisi, eşleme) |
+| Filo | Araç durumu değişti (türetilmiş, MDS görünümüyle) | Saha, Veri paylaşımı |
+| Cihaz iletişimi | Cihaz kimlik bilgisi üretildi / iptal edildi | Filo (cihaz hazır) |
+| Cihaz iletişimi | Konum değişti (filtrelenmiş; doğruluk ve kilit durumuyla) | Filo, Bölgeler, Veri paylaşımı, Kiralama (bitişten sonra hareket) |
 | Cihaz iletişimi | Batarya değişti | Filo, Saha |
 | Cihaz iletişimi | Bağlantı koptu / geri geldi | Filo, Kiralama, Saha |
-| Cihaz iletişimi | Devrilme algılandı | Olay kaydı, Saha, Bildirim |
+| Cihaz iletişimi | Devrilme algılandı (yolculukta / park hâlinde) | Vaka, Saha |
 | Cihaz iletişimi | Komut onaylandı / reddedildi / süresi doldu | Komutu isteyen context |
-| Bölgeler | Bölge seti yayınlandı | Veri paylaşımı |
-| Bölgeler | Yolculuktaki aracın bölge kuralı değişti | Kiralama, Bildirim |
-| Kiralama | Yolculuk başladı / bitti (çevrimdışı ve zorla bitiş dahil) | Ödeme, Veri paylaşımı, Bildirim |
-| Kiralama | Kiralama başarısız / iptal edildi | Ödeme (provizyon bırak) |
+| Bölgeler | Bölge seti yayınlandı | Cihaz iletişimi (dağıtım), Veri paylaşımı |
+| Bölgeler | Bölge ihlali tespit edildi | Veri paylaşımı |
+| Kiralama | Kiralama istendi | Ödeme (provizyon) |
+| Kiralama | Yolculuk başladı / bitti (çevrimdışı, zorla ve konumu doğrulanamamış bitiş dahil) | Ödeme, Veri paylaşımı, Bildirim, Saha (konum doğrulanamadı) |
+| Kiralama | Kiralama başarısız / iptal edildi | Ödeme (provizyonu bırak) |
+| Kiralama | Bitişten sonra hareket algılandı | Vaka, Saha, Bildirim |
 | Ödeme | Provizyon alındı / reddedildi | Kiralama |
-| Ödeme | Tahsil edildi / tahsilat başarısız / iade edildi | Bildirim, Kimlik (borç) |
-| Saha | Görev oluşturuldu / son tarihi yaklaştı / geçti / tamamlandı | Bildirim, Filo (bakım sonucu) |
-| Olay kaydı | Olay açıldı / kapandı | Veri paylaşımı |
-| *Herhangi biri* → Cihaz iletişimi | Komut istendi (kilit aç, kilitle, hız sınırı, sesli uyarı) | Cihaz iletişimi |
+| Ödeme | Ödeme yöntemi eklendi / silindi | Hesap (uygunluk) |
+| Ödeme | Tahsil edildi / tahsilat başarısız / iade edildi | Bildirim |
+| Ödeme | Borç oluştu / kapandı | Hesap (uygunluk) |
+| Saha | Görev oluşturuldu / son tarihi yaklaştı / geçti / tamamlandı / geçersiz | Bildirim |
+| Vaka | Vaka açıldı (kaza, hasar, şikâyet; uygunsuz park dahil) / kapandı | Saha (muayene, toplama), Veri paylaşımı, Bildirim (kaza → destek) |
+| *Herhangi biri* → Cihaz iletişimi | Komut istendi (kilit aç, kilitle, hız sınırı, sesli uyarı, konum iste) | Cihaz iletişimi |
+
+Tahsisin bırakılması ve aracın hizmet durumu Filo'nun içinde, sahibiyle aynı adımda değişir (04 ADR-006); bu yüzden olay olarak gezmez. Değişikliğin sonucu *Araç durumu değişti* olayıyla dışarı duyurulur.
 
 ## 7. Aggregate'ler (taslak)
 
-Her context'in değişmezlerini koruyan ana kavramlar. Ayrıntılı alanlar 4. aşamada.
+Her context'in değişmezlerini koruyan ana kavramlar. Ayrıntılı alanlar uygulama sırasında.
 
 | Context | Aggregate | Koruduğu değişmez |
 |---|---|---|
-| Kimlik | Kullanıcı | Sözleşme sürümü onaylı, yaş ≥ 15, rol yetkileri |
-| Filo | Araç | Hizmet durumu geçişleri; **en fazla bir tahsis** |
-| Cihaz iletişimi | Cihaz | Son durum yalnızca daha yeni (epoch, seq) ile ilerler |
-| Cihaz iletişimi | Komut | Bir kez teslim, tek sonuç, süre dolumu |
+| Hesap | Hesap | Sözleşme sürümü onaylı, yaş kuralı, telefon doğrulanmış; uygunluk tek yerde |
+| Filo | Araç | Hizmet durumu geçişleri; **en fazla bir tahsis**; tahsisin bırakılması ile hizmet durumu birlikte değişir |
+| Cihaz iletişimi | Cihaz | Son durum yalnızca daha yeni `(epoch, seq)` ile ilerler; bir cihaz bir araca eşli |
+| Cihaz iletişimi | Komut | Bir kez uygulanır (cihaz komut kimliğiyle tekilleştirir), tek sonuç, süre dolumu |
 | Bölgeler | Bölge seti | Yayınlanan set değişmez; yeni sürüm yeni set |
 | Kiralama | Kiralama | Durum makinesi; bitiş anı bir kez sabitlenir |
-| Ödeme | Ödeme işlemi | Provizyon ≥ tahsilat; aynı tahsilat bir kez |
-| Ödeme | Borç | Borçlu sürücü kiralayamaz |
+| Ödeme | Ödeme işlemi | Tahsilat ≤ alınan provizyonların toplamı; fark borç olur; aynı tahsilat bir kez |
+| Ödeme | Borç | Açık ya da kapalı; değişimi Hesap'a olayla bildirilir (uygunluk kuralı Hesap'ta) |
 | Saha | Görev | Durum makinesi; araç başına türünde tek açık görev |
-| Olay kaydı | Olay | Araç/yolculuk/sürücü bağlantısı |
-| Veri paylaşımı | Bildirim kuyruğu | Her bildirim en az bir kez gider; gecikme ölçülür |
+| Vaka | Vaka | Araç/yolculuk/sürücü bağlantısı; kaza anı telemetri penceresi |
+| Veri paylaşımı | U-Net gönderim kuyruğu | Her gönderim en az bir kez gider; gecikme ölçülür |
 
 ## 8. İzlenebilirlik kontrolü
 
 02'deki her FR bir context'e atanmış mı?
 
-- FR-ID → Kimlik
-- FR-FL → Filo
-- FR-DV → Cihaz iletişimi (FR-DV-05'in kayıt kısmı Olay kaydına gider)
-- FR-ZN → Bölgeler (FR-ZN-04: yayın Veri paylaşımı)
+- FR-ID-01, 04 → Kimlik doğrulama · FR-ID-02, 03, 05, 06, 07 → Hesap
+- FR-FL → Filo (FR-ZN-08'in verisi Bölgeler'de)
+- FR-DV → Cihaz iletişimi (FR-DV-05'in kaydı Vaka'da)
+- FR-ZN → Bölgeler (FR-ZN-04: gönderim Veri paylaşımı)
 - FR-RT → Kiralama (FR-RT-02'nin değişmezi Filo'da)
 - FR-PY → Ödeme
 - FR-OP → Saha (FR-OP-03'ün değişmezi Filo'da)
-- FR-RP, FR-GB → Veri paylaşımı
+- FR-RP, FR-GB → Veri paylaşımı (FR-RP-06'nın tespiti Bölgeler'de)
 - FR-NT → Bildirim
-- FR-IN → Olay kaydı
+- FR-IN → Vaka (FR-IN-03'ün uyarısı Bildirim'de)
 
 Sahipsiz gereksinim yok. İki gereksinimin değişmezi kendi context'inin dışında, Filo'da: FR-RT-02 ve FR-OP-03. Bu bilinçli bir karar (§3.1).
 
 ## 9. Sonraki aşamaya açık sorular
 
-| Soru | Aşama |
-|---|---|
-| 10 context: modül mü, ayrı servis mi? Hangileri birlikte dağıtılır? (02 §4: ölçek küçük) | 4 |
-| Tahsis çağrısı senkron mu (Filo API), yoksa komut/cevap mesajı mı? Tutarlılık nasıl garanti edilir? | 4 |
-| Bölge takibi ve hız kararı cihazda mı, sunucuda mı? (02 §6) | 4 |
-| Olayların teslim garantisi (outbox, idempotent tüketici) | 4 |
-| Kiralamaya uygunluğu Kiralama her istekte mi sorar, yoksa bir kopyasını mı tutar? | 4 |
+Hepsi 4. aşamada cevaplandı (04 ADR-001, 006, 007, 015, 019).

@@ -1,11 +1,10 @@
 # 04 — Sistem tasarımı
 
 **Aşama:** 4/5 (Vizyon → Gereksinimler → Alan modelleme → **Sistem tasarımı** → Mevcut kodla karşılaştırma)
-**Durum:** Taslak, proje sahibinin onayını bekliyor
-**Tarih:** 2026-12-14
+**Durum:** İnceleme bulgularıyla son hâline getirildi (2026-12-15, [review-01-04.md](review-01-04.md)); proje sahibinin onayını bekliyor
 **Girdi:** [01-vision.md](01-vision.md), [02-requirements.md](02-requirements.md), [03-domain.md](03-domain.md)
 
-Bu aşama 03'teki alan modelini çalışan bir sisteme çevirir: hangi parçalar ayrı çalışır, nasıl konuşurlar, veri nerede durur, hangi teknoloji neden seçildi. Her önemli seçim bir **ADR** (Architecture Decision Record) olarak yazıldı (§7). ADR şunları içerir: bağlam, karar, elenen alternatifler, bedel.
+Bu aşama 03'teki alan modelini çalışan bir sisteme çevirir: hangi parçalar ayrı çalışır, nasıl konuşurlar, veri nerede durur, hangi teknoloji neden seçildi. Her önemli seçim bir **ADR** (Architecture Decision Record) olarak yazıldı (§7). Her ADR dört parçadan oluşur: bağlam, karar, elenen alternatifler, bedel.
 
 **Seçim ilkesi (01 §6):** Teknoloji gereksinimden çıkar. Bir teknoloji yalnızca proje sahibinin öğrenme hedefi için seçildiyse bu açıkça yazılır.
 
@@ -13,22 +12,18 @@ Bu aşama 03'teki alan modelini çalışan bir sisteme çevirir: hangi parçalar
 
 ## 1. Mimariyi belirleyen etkenler
 
-02'den bu tasarımı en çok etkileyen gereksinimler şunlar. Hepsinde bir kalite özelliği ve bunu sağlayan mekanizma eşleşmiş durumda.
-
 | Etken | Kaynak | Tasarıma etkisi |
 |---|---|---|
-| Ölçek küçük: ~120 mesaj/sn, ~360 eşzamanlı yolculuk; tasarım payı 10× | 02 §4 | Dağıtık veritabanı, mikroservis, Kafka gerekmiyor |
+| Ölçek küçük: yoğun saatte ~81 cihaz mesajı/sn, ~360 eşzamanlı yolculuk; tasarım payı 10× | 02 §4 | Dağıtık veritabanı, mikroservis, Kafka gerekmiyor |
 | Ekip küçük: 2 backend geliştirici | 01 §2 | Az sayıda dağıtım birimi; işletme yükü düşük |
-| Çift kiralama, çift tahsilat, kayıp olay = 0 | NFR-CON-01 | Değişmezler veritabanı kısıtıyla; olaylar outbox ile; tüketiciler idempotent |
-| Kesintide veri kaybı yok | NFR-AVL-02, FR-RP-02 | Kalıcı kuyruklar, yeniden deneme, kalıcı MQTT oturumu |
-| Yasak bölgede anında yavaşlama, bağlantı yokken bile | FR-ZN-03, yönetmelik 16(10) | Bölge kuralının cihazda da uygulanması (ADR-007) |
+| Çift tahsis, çift tahsilat, kayıp iş olayı = 0 | NFR-CON-01 | Değişmezler veritabanı kısıtıyla ve tek transaction'la; iş olayları outbox ile; tüketiciler idempotent |
+| Kesintide iş verisi kaybı yok | NFR-AVL-02, FR-RP-02 | Kalıcı kuyruklar, yeniden deneme; komutların doğruluk kaynağı geçidin tablosu |
+| Yasak bölgede anında yavaşlama, bağlantı yokken bile | FR-ZN-03, yönetmelik 16(10) | Bölge kuralının cihazda uygulanması (ADR-007) |
 | Cihaz mesajları tekrar eder, sırası bozulur | NFR-CON-02 | `(epoch, seq)` ile sıralama; tekilleştirme |
-| Veri Türkiye'de, yabancı buluta bağımlılık yok | NFR-OPS-04 | Kendi barındırılabilen açık kaynak bileşenler |
-| Sağlayıcı bağımsızlığı | NFR-OPS-03 | Her dış sistemin önünde ACL + sahte uygulama |
+| Veri Türkiye'de, yabancı buluta bağımlılık yok | NFR-OPS-04 | Kendi sunucunda barındırılabilen açık kaynak bileşenler |
+| Sağlayıcı ve ülke bağımsızlığı | NFR-OPS-03, NFR-MNT-02 | Her dış sistemin önünde ACL + sahte uygulama; mevzuat profili (ADR-022) |
 
 ## 2. C4 — Seviye 1: Sistem bağlamı
-
-Kim core'la konuşuyor, core kimle konuşuyor?
 
 ```mermaid
 flowchart TB
@@ -40,6 +35,7 @@ flowchart TB
     CORE[["<b>Open E-Scooter Sharing Core</b><br/>kiralama, filo, bölge, ödeme,<br/>saha operasyonu, veri paylaşımı"]]
 
     PAY[(Ödeme sağlayıcısı)]
+    INV[(e-Fatura sağlayıcısı)]
     UNET[(U-Net)]
     BEL[(Belediye bölge verisi)]
     AGE[(Yaş doğrulama)]
@@ -51,18 +47,17 @@ flowchart TB
     O -->|HTTPS / JSON| CORE
     DEV <-->|MQTT 5 / TLS| CORE
     CORE -->|provizyon, tahsilat, iade| PAY
-    CORE -->|konum, rapor| UNET
-    BEL -->|GBFS geofencing_zones| CORE
+    CORE -->|fatura| INV
+    CORE -->|konum, sözleşme verisi, rapor| UNET
+    BEL -->|GeoJSON| CORE
     CORE -->|doğrulama isteği| AGE
     CORE -->|bildirim| MSG
     PUB -->|GBFS v3| CORE
 ```
 
-Uygulamalar (sürücü, saha, panel) core'un **dışında**. Core'un sınırı HTTP API ve MQTT protokolü.
+Uygulamalar (sürücü, saha, panel) core'un **dışında**. Core'un sınırı HTTP API ve cihaz protokolü (ADR-017).
 
 ## 3. C4 — Seviye 2: Konteynerler
-
-Core hangi ayrı çalışan parçalardan oluşuyor?
 
 ```mermaid
 flowchart TB
@@ -73,7 +68,7 @@ flowchart TB
 
     subgraph Core["Open E-Scooter Sharing Core"]
         IDP["<b>Kimlik sağlayıcı</b><br/>Keycloak<br/>giriş, token, roller"]
-        API["<b>Core API</b><br/>.NET modüler monolit<br/>Kimlik · Filo · Bölgeler · Kiralama<br/>Ödeme · Saha · Olay kaydı<br/>Veri paylaşımı · Bildirim"]
+        API["<b>Core API</b><br/>.NET modüler monolit<br/>Hesap · Filo · Bölgeler · Kiralama · Ödeme<br/>Saha · Vaka · Veri paylaşımı · Bildirim"]
         GW["<b>Cihaz geçidi</b><br/>.NET servis<br/>Cihaz iletişimi context'i"]
         MQ["<b>MQTT aracısı</b><br/>Mosquitto"]
         BUS["<b>Mesaj aracısı</b><br/>RabbitMQ"]
@@ -81,15 +76,15 @@ flowchart TB
         TDB[("<b>Telemetri veritabanı</b><br/>PostgreSQL<br/>günlük partition")]
     end
 
-    EXT[(Dış sağlayıcılar<br/>ödeme, U-Net, bildirim, yaş)]
+    EXT[(Dış sağlayıcılar<br/>ödeme, e-fatura, U-Net, bildirim, yaş)]
 
     APPS -->|HTTPS + JWT| API
-    APPS -->|OIDC giriş| IDP
+    APPS -->|OIDC + PKCE giriş| IDP
     API -->|token doğrulama, JWKS| IDP
     DEV <-->|MQTT 5, cihaz başına kimlik| MQ
     GW <-->|MQTT 5, kalıcı oturum| MQ
-    API <-->|integration event'ler, outbox| BUS
-    GW <-->|integration event'ler, outbox| BUS
+    API <-->|iş olayları (outbox), konum olayları| BUS
+    GW <-->|iş olayları (outbox), konum olayları| BUS
     API --> DB
     GW --> TDB
     API -->|ACL'ler| EXT
@@ -97,56 +92,65 @@ flowchart TB
 
 | Konteyner | Sorumluluğu | Neden ayrı |
 |---|---|---|
-| **Core API** | 03'teki 9 context, her biri bir modül | Tek dağıtım birimi; modül sınırları derleme ve testle korunur (ADR-001) |
-| **Cihaz geçidi** | Cihaz iletişimi context'i: telemetri, tekrar/sıra, bağlantı takibi, komut teslimi | Yük profili ve dağıtım döngüsü farklı. Core API yeniden başlarken cihaz mesajları alınmaya devam eder (ADR-001) |
-| **MQTT aracısı** | Cihaz bağlantıları, kalıcı oturum, LWT, kanal ACL'si | Cihaz protokolü (ADR-004) |
+| **Core API** | 03'teki 9 iş context'i, her biri bir modül | Tek dağıtım birimi; modül sınırları derleme ve testle korunur (ADR-001) |
+| **Cihaz geçidi** | Cihaz iletişimi: kimlik bilgisi, telemetri, tekrar/sıra, bağlantı takibi, komut teslimi, bölge seti dağıtımı, üretici adaptörleri | Yük profili ve dağıtım döngüsü farklı; Core API yeniden başlarken cihaz mesajları alınmaya devam eder (ADR-001) |
+| **MQTT aracısı** | Cihaz bağlantıları, kalıcı oturum, LWT, kanal ACL'si | Cihaz protokolü (ADR-004, ADR-017) |
 | **Mesaj aracısı** | Context'ler ve iki servis arası olaylar | Teslim garantisi, yeniden deneme (ADR-005) |
-| **Core veritabanı** | Context başına bir şema; şemalar arası FK yok | Tek küme, işletmesi basit (ADR-003) |
+| **Core veritabanı** | Context başına bir şema; şemalar arası FK yok | Tek küme, işletmesi basit; tahsis transaction'ı mümkün (ADR-003, ADR-006) |
 | **Telemetri veritabanı** | Ham telemetri geçmişi, cihaz son durumu, komutlar | Yazma yükü ve saklama politikası farklı (ADR-003) |
-| **Kimlik sağlayıcı** | Giriş, token, rol, personel hesapları | Kimlik "Genel" bir context; hazır çözüm (ADR-009) |
+| **Kimlik sağlayıcı** | Giriş, token, roller, personel hesapları | Kimlik doğrulama "Genel" context; hazır çözüm (ADR-009) |
 
-**Geliştirme ortamında ayrıca:** scooter **simülatörü** (cihaz davranışını taklit eder), Mailpit (sahte e-posta), sahte ödeme ve sahte U-Net sağlayıcıları.
+**Simülatör (geliştirme ve demo):** İki parçadan oluşur (01 §5 ölçüt 2):
+- **Cihaz simülatörü:** cihaz protokolünün zorunlu ve opsiyonel özelliklerini (bölge seti dahil) taklit eder. Tekrar, sıra bozma, GPS gürültüsü ve bağlantı kopması enjekte edebilir.
+- **Senaryo sürücüsü:** sürücü, saha, operasyon ve destek aktörlerini API üzerinden oynatır ("Kıyı Mobilite'nin bir günü"). Yük testinin de temelidir.
+
+Ayrıca Mailpit (sahte e-posta) ile sahte ödeme, e-fatura, yaş doğrulama ve U-Net sağlayıcıları.
 
 ## 4. Konuşma biçimleri
 
 | Etkileşim | Biçim | Neden |
 |---|---|---|
 | Uygulama → core | REST/JSON, OpenAPI, RFC 9457 hata gövdesi | Standart, araç desteği bol |
-| Uzun süren işlem (kilit açma 1–3 sn) | `202 Accepted` + durum sorgulama | Cihazı beklerken HTTP isteği açık tutulmaz (NFR-PERF-01) |
+| Uzun süren işlem (kilit açma 1–3 sn) | `202 Accepted` + durum sorgulama | ADR-014 |
 | Durum değiştiren `POST` | `Idempotency-Key` başlığı | Ağ tekrarı ikinci kiralama yaratmaz (FR-RT-03) |
 | Modül → modül, **okuma** | Süreç içi arayüz çağrısı | Ucuz, tutarlı; aynı süreç |
-| Modül → modül, **durum değişikliği** | Integration event, outbox üzerinden | Gevşek bağ, kayıpsız teslim (NFR-CON-01) |
-| **İstisna: araç tahsisi** | Süreç içi senkron komut (`IFleetAllocation`) | Değişmez Filo'da; sürücüye anında `409` (ADR-006) |
-| Core API ↔ Cihaz geçidi | Integration event (RabbitMQ) | Ayrı süreçler; teslim garantisi |
-| Cihaz geçidi ↔ cihaz | MQTT 5, QoS 1, kalıcı oturum | Çevrimdışı cihaza kilit komutu bekler (FR-RT-05) |
+| Modül → modül, **durum değişikliği** | İş olayı, outbox üzerinden | Gevşek bağ, kayıpsız teslim (ADR-015) |
+| **İstisna 1: araç tahsisi** | Filo'nun tahsis komutu, çağıranın transaction'ına katılır | Değişmez Filo'da; sürücüye anında `409` (ADR-006) |
+| **İstisna 2: konum olayları** | Outbox'sız yayın; tüketici sürüm karşılaştırır | Sürümlü durum aktarımı; kaybı bir sonraki telafi eder (ADR-015) |
+| Core API ↔ Cihaz geçidi | Olaylar (RabbitMQ) | Ayrı süreçler; teslim garantisi |
+| Cihaz geçidi ↔ cihaz | Core cihaz protokolü: MQTT 5, QoS 1, kalıcı oturum | ADR-017 |
 
-**Teslim garantisi:**
-- Her olay, iş verisiyle **aynı transaction'da** outbox tablosuna yazılır. Ayrı bir işlem outbox'ı aracıya taşır.
-- Her tüketici, işlediği olayı inbox tablosunda tutar. Aynı olay ikinci kez gelirse atlar.
+**İş olaylarının teslim garantisi (ADR-015):**
+- Her iş olayı, iş verisiyle **aynı transaction'da** outbox tablosuna yazılır.
+- Aktarıcı, commit'ten hemen sonra süreç içi bir sinyalle uyanır. Sinyal kaçarsa kısa aralıklı tarama devreye girer. Aktarım gecikmesi bir tasarım parametresidir (hedef p95 < 50 ms) ve yük testinde ölçülür (NFR-PERF-01).
+- Her tüketici, işlediği olayı inbox tablosunda tutar. Aynı olay ikinci kez gelirse atlanır.
 - Sonuç: olay en az bir kez teslim edilir, etkisi bir kez uygulanır.
+
+**Zamanlanmış işler:** Core API birden fazla kopyayla çalışabilir. Zamanlanmış işler bu yüzden satır seçerken `FOR UPDATE SKIP LOCKED` kullanır ya da PostgreSQL advisory lock ile tek kopyada çalışır (ADR-013). Bu işler: kiralama bekleme süreleri, görev son tarihleri, U-Net göndericisi, saklama ve imha.
 
 ## 5. Veri
 
 | Context | Nerede | Önemli kısıtlar ve yapılar |
 |---|---|---|
-| Kimlik (Keycloak) | Keycloak'ın kendi şeması | — |
-| Kimlik (core modülü) | `accounts` şeması | Sözleşme onayı (sürüm, zaman), yaş durumu, uygunluk; T.C. kimlik no uygulama katmanında şifreli (NFR-SEC-03) |
-| Filo | `fleet` şeması | **Tahsis tablosu: araç başına en fazla bir aktif tahsis (kısmi unique indeks)**; konum için PostGIS `geography` + GiST indeksi |
-| Bölgeler | `geofencing` şeması | Bölge seti sürümlü, yayınlanan set salt okunur; `geometry(MultiPolygon, 4326)` + GiST |
-| Kiralama | `rentals` şeması | Kullanıcı başına tek açık kiralama (kısmi unique indeks); idempotency anahtarı aynı transaction'da |
-| Ödeme | `billing` şeması | Tahsilat başına idempotency anahtarı (unique); tutarlar `long` minor birim |
+| Kimlik doğrulama | Keycloak'ın kendi veritabanı | Personel ve sürücü giriş bilgileri; core yalnızca kullanıcı kimliğini (`sub`) bilir |
+| Hesap | `accounts` şeması | Sözleşme onayı (sürüm, zaman) ve verisi; T.C. kimlik no uygulama katmanında şifreli; telefon; uygunluk; hassas alan erişimlerinin denetim kaydı |
+| Filo | `fleet` şeması | **Tahsis tablosu: araç başına en fazla bir aktif tahsis (kısmi unique indeks)**; tahsis fazı; türetilmiş durum ve **durum geçmişi**; konum `geography(Point)` + GiST |
+| Bölgeler | `geofencing` şeması | Bölge seti sürümlü, yayınlanan set salt okunur; bölgenin geçerlilik zaman aralığı (geçici kapatma); ilçe sınırları ve kotaları; coğrafi tip kuralı ADR-023 |
+| Kiralama | `rentals` şeması | Kullanıcı başına tek açık kiralama (kısmi unique indeks); idempotency anahtarı aynı transaction'da; bitiş anı ve kaynağı; konum doğrulama işareti; güzergâh özeti ve mesafe |
+| Ödeme | `billing` şeması | Fiyat planı sürümleri (`effective_from`); ödeme yöntemi token'ı (kart verisi yok); tahsilat başına idempotency anahtarı (unique); tutarlar `long` minor birim |
 | Saha | `field_ops` şeması | Araç başına türünde tek açık görev (kısmi unique indeks); `due_by` indeksli |
-| Olay kaydı | `incidents` şeması | — |
-| Veri paylaşımı | `data_sharing` şeması | U-Net gönderim kuyruğu (durum, deneme sayısı, gecikme) |
+| Vaka | `incidents` şeması | Kaza anı telemetri penceresinin kopyası |
+| Veri paylaşımı | `data_sharing` şeması | U-Net gönderim kuyruğu (durum, deneme sayısı, gecikme); 1. yıl sonunda günde ~66 bin satır |
 | Bildirim | `notifications` şeması | Gönderim kaydı |
-| Cihaz iletişimi | Telemetri veritabanı | `telemetry_points` günlük partition'lı; `(device_id, epoch, seq)` birincil anahtar = tekilleştirme; cihaz son durumu; komut tablosu |
+| Cihaz iletişimi | Telemetri veritabanı | `telemetry_points`: `PARTITION BY RANGE (device_ts)`, günlük partition + DEFAULT partition; birincil anahtar `(device_id, epoch, seq, device_ts)`; cihaz son durumu; komut tablosu (komutların doğruluk kaynağı) |
 
-**Saklama (NFR-OPS-02):** Yasal saklama süresi doğrulanamadı. Varsayılanlar ayardan gelir:
-- Ham telemetri **90 gün**. Eski günün partition'ı tek komutla silinir.
-- Yolculuk, ödeme ve olay kayıtları **10 yıl** (Türk Ticaret Kanunu'nun genel saklama süresine göre varsayım; doğrulanacak).
-- KVKK silme isteğinde kişisel alanlar anonimleştirilir, finansal kayıt kalır.
+**Telemetri birincil anahtarı (inceleme K2):** PostgreSQL, partition'lı bir tablonun birincil anahtarının partition anahtarını içermesini şart koşar. Bu yüzden anahtara `device_ts` girer. Tekrar eden mesaj aynı `device_ts`'i taşıdığı için aynı partition'a düşer ve anahtar onu yakalar. Anahtarda `vehicle_id` değil `device_id` kullanılır: cihaz değiştiğinde eski ve yeni cihazın sıra numaraları karışmaz. Saati bozuk cihazın satırları DEFAULT partition'a düşer. Bu partition partition silmeyle değil, alım zamanına göre periyodik silmeyle temizlenir (ADR-012).
 
-**Redis yok (ADR-008).** 02 §4'teki ölçekte yakındaki araç sorgusu PostGIS + GiST ile, cihaz son durumu PostgreSQL ile karşılanır. Önbellek ancak yük testinde ölçülen bir ihtiyaç çıkarsa eklenir.
+**Core veritabanının yazma yükü (inceleme M3):** Konum olayları outbox ve inbox yazmaz (ADR-015). Tasarım payında Core DB'ye yazanlar şunlar: Filo'nun son konumu (~800 güncelleme/sn, tek satır güncellemesi), U-Net kuyruğu (≈660 bin satır/gün) ve iş olayları. Bu yük tek PostgreSQL için uygundur. Yük testinde ölçülür.
+
+**Zaman (NFR-OPS-05):** Bütün zamanlar `timestamptz` (UTC) saklanır. Aylık rapor, mevsimsel filo bandı ve fatura dönemi gibi takvim sınırları Europe/Istanbul'a göre hesaplanır. Dönem hesabı tek bir yardımcıda yapılır.
+
+**Redis yok (ADR-008).**
 
 ## 6. Kritik akışlar
 
@@ -157,9 +161,9 @@ sequenceDiagram
     autonumber
     actor U as Sürücü
     participant R as Kiralama
-    participant A as Kimlik
-    participant F as Filo
+    participant A as Hesap
     participant G as Bölgeler
+    participant F as Filo
     participant B as Ödeme
     participant D as Cihaz geçidi
     participant S as Scooter
@@ -167,153 +171,408 @@ sequenceDiagram
     U->>R: POST /rentals (Idempotency-Key)
     R->>A: Kiralamaya uygun mu? (okuma)
     R->>G: Başlangıç izinli mi? (okuma)
-    R->>F: Tahsis et (senkron komut)
-    F-->>R: Tahsis edildi / 409 araç dolu
-    R->>R: Kiralama kaydı + outbox (tek transaction)
-    R-->>U: 202 {rentalId}
+    Note over R,F: Tek transaction
+    R->>F: Tahsis et (çağıranın transaction'ında)
+    R->>R: Kiralama + idempotency anahtarı + outbox
+    Note over R,F: Commit — ya hepsi ya hiçbiri
+    R-->>U: 202 {rentalId} ya da 409 araç dolu
     R--)B: Kiralama istendi
     B--)R: Provizyon alındı
     R--)D: Komut istendi: kilit aç
     D->>S: MQTT QoS 1
     S->>D: onay
     D--)R: Komut onaylandı
-    R->>R: Yolculuk başladı
+    R->>F: Tahsis fazı → on_trip (aynı transaction'da)
     U->>R: GET /rentals/{id} → active
 ```
 
-**3. ve 6. adım arasında süreç çökerse:** Tahsis kaydı Filo'da kalır ama kiralama yazılmamıştır. Bunun için tahsis bir **kira süresiyle** (lease) oluşur. Sahibi kiralamayı yazınca tahsisi onaylar. Onaylanmayan tahsis, süresi dolunca (varsayılan 30 sn) kendiliğinden düşer.
+- **Çökme:** Tahsis, kiralama ve outbox aynı transaction'da yazılır. Yarıda kalan bir istek hiçbir şey bırakmaz; lease ya da temizleyici gerekmez (inceleme K1, T2).
+- **Aynı anahtarla tekrar:** İlk istek commit ettiyse kayıtlı cevap aynen döner. İlk istek hâlâ sürüyorsa anahtarın unique indeksi ikinciyi bekletir; ilk commit edince kayıtlı cevap döner. Bekleme kilit zaman aşımını aşarsa `409 request_in_progress` + `Retry-After` döner.
 
-### 6.2 Yolculuk bitirme (FR-RT-04, FR-RT-05, FR-ZN-05, FR-ZN-06)
+### 6.2 Yolculuk bitirme (FR-RT-04, 05, 09, 10, FR-ZN-05, 06, FR-DV-07; ADR-016)
 
-1. `POST /rentals/{id}/end`. Kiralama aracın son konumunu ve doğruluk bilgisini Filo'dan okur, Bölgeler'e bitiş izni sorar (GPS toleransıyla). İzin yoksa `422` döner: neden + en yakın izinli alan.
-2. **Bitiş anı bu an olarak sabitlenir.** Ücret bu ana göre hesaplanır.
-3. Kilit komutu gider. Komutun **teslim süresi uzundur** (varsayılan 24 saat). Böylece cihaz geri gelince kilitlenir.
-4. Kiralamanın **kendi bekleme süresi kısadır** (varsayılan 60 sn). Bu süre içinde onay gelirse yolculuk *bitti* olur. Gelmezse *çevrimdışı bitti* olur. İki durumda da ücret kesilir ve tahsis bırakılır.
-5. Çevrimdışı bitişte araç Filo'da "kilit bekliyor" olarak işaretlenir ve kiralanamaz. Cihazın kilit onayı gelince işaret kalkar.
+1. `POST /rentals/{id}/end`. Kiralama, aracın son konumunu, doğruluğunu ve yaşını Filo'dan okur.
+2. **Konum eskiyse** (eşik varsayılan 15 sn): cihaza "konum iste" komutu gider ve kısa süre (varsayılan 5 sn) beklenir.
+3. **Taze konum varsa:** Bölgeler'e GPS toleranslı bitiş izni sorulur. İzin yoksa `422` döner: neden + en yakın izinli alan ve uzaklığı. Yolculuk sürer.
+4. **Taze konum yoksa:** Bitiş kabul edilir. Yolculuk "konum doğrulanamadı" diye işaretlenir ve Saha'da kontrol görevi açılır. Sürücünün gönderdiği telefon konumu yalnızca kanıt olarak saklanır.
+5. **Bitiş anı sabitlenir** (bitir'e basılan an). Ücret buna göre hesaplanır.
+6. Kilit komutu gider. Komutun teslim süresi uzundur (varsayılan 24 saat); komutun doğruluk kaynağı geçidin tablosudur (T1).
+7. Kiralamanın kendi bekleme süresi kısadır (varsayılan 60 sn):
+   - Onay gelirse yolculuk *bitti* olur.
+   - Gelmezse *çevrimdışı bitti* olur.
+   - İki durumda da tahsis aynı transaction'da bırakılır ve ücret hesaplanır.
+8. Araç telemetride "kilitli" bildirene kadar Filo'da **kilit bekliyor** olarak görünür ve kiralanamaz (03 §3.1).
+9. Cihaz kilidi "hareket ediyor" diye reddederse geçit, araç durunca (hız ≈ 0) komutu yeniden gönderir.
+10. Geri gelen konumlar bitiş anından sonra hareket gösterirse *Bitişten sonra hareket algılandı* olayı çıkar: operasyon uyarılır, vaka açılır.
 
-**Neden iki ayrı süre:** Komutun teslim süresi cihazın ne kadar süre sonra bile kilitlenmesi gerektiğini belirler. Kiralamanın bekleme süresi ise sürücünün ne kadar beklediğini. İkisini tek bir süreye bağlamak ya sürücüyü bekletir ya da çevrimdışı aracı açık bırakır.
+**Zorla bitiş (FR-RT-08):** Destek bitiş anını adaylar arasından seçer: bitir'e basılan an (varsa), son hareket, kilitlenme ya da şimdi. Seçim ve nedeni kayda geçer. Sonrası adım 6'dan devam eder.
 
-### 6.3 Yolculuk sırasında bölge (FR-ZN-03, ADR-007)
+### 6.3 Yolculuk sırasında bölge (FR-ZN-03, FR-ZN-07, ADR-007)
 
-1. **Cihazda:** Yürürlükteki bölge seti cihaza indirilir (`sync_zones` komutu, set sürümüyle). Cihaz, yaklaşma uyarısını ve kademeli yavaşlamayı **kendi konumuna göre, anında** uygular. Bağlantı kopsa da uygulamaya devam eder.
-2. **Sunucuda:** Bölgeler modülü, gelen konumlarla aynı kuralı bağımsız olarak değerlendirir. Cihaz kuralı uygulamamışsa (eski set sürümü, desteklenmeyen cihaz) `set_speed_limit` komutu gönderir. İhlali de metrik ve log olarak kaydeder.
-3. Cihaz her telemetride yürürlükteki **set sürümünü** bildirir. Eski sürümdeki cihaza yeni set yeniden gönderilir.
+1. **Dağıtım:** Bölgeler yeni bir set yayınlayınca cihaz geçidi seti, cihaz için sadeleştirilmiş bir biçimde (yalnızca hizmet alanı, yasak ve hız sınırlı bölgeler) **tek bir kalıcı (retained) MQTT konusuna** yazar. Cihazlar bu konuya abonedir; yeni bağlanan cihaz seti hemen alır. Set boyutunun bir üst sınırı vardır (ayar, varsayılan 256 KB). Sınırı aşan set yayın sırasında reddedilir.
+2. **Cihazda:** Cihaz, yaklaşma uyarısını ve kademeli yavaşlamayı kendi konumuna göre anında uygular. Bağlantı kopsa da devam eder. Geçici kapatmalar, bölgelerin geçerlilik zaman aralığı olarak sette yer alır; cihaz bunları kendi saatine göre değerlendirir.
+3. **Sürüm kontrolü:** Cihaz her telemetride yüklü set sürümünü bildirir. Geçit bunu güncel sürümle karşılaştırır. Eski sürümde kalan cihaz için metrik üretir ve seti yeniden gönderir.
+4. **Sunucu denetimi:** Bölgeler, gelen konumlarla aynı kuralı bağımsız olarak değerlendirir. İhlal görürse ya da cihaz bölge setini desteklemiyorsa **süreli** bir `set_speed_limit` komutu gönderir (ör. 60 sn geçerli). İhlal sürdükçe yeniler, süre dolunca sınır kendiliğinden kalkar. Kimsenin sınırı "kaldırması" gerekmez.
+5. **Öncelik:** Cihazda geçerli hız sınırı, bölge setinden gelen sınır ile sunucu komutunun **küçük olanıdır**.
+6. İhlaller kaydedilir ve raporlanabilir (FR-RP-06).
 
-### 6.4 Saha görevi (FR-OP-01…05)
+### 6.4 Saha görevi (FR-OP-01…07)
 
-1. Politika olayı dinler (ör. *batarya değişti*). Koşul tutarsa görev açılır. Araç başına türünde tek açık görev olabilir; bunu unique indeks korur.
-2. Saha görevlisi görevi **üstlenince** Filo'dan tahsis alır (ADR-006). Böylece araç kiralanamaz.
-3. Görev tamamlanınca tahsis bırakılır ve sonuca göre aracın hizmet durumu değişir.
-4. Zamanlayıcı son tarihi yaklaşan ve geçen görevleri bulur, uyarı olayı yayınlar. Görev başına bu olay bir kez yayınlanır.
+1. Politika bir olayı dinler (ör. *Batarya değişti*). Koşul tutarsa görev açılır. Araç başına türünde tek açık görev olabilir; bunu unique indeks korur.
+2. Saha görevlisi görevi **üstlenince** görev kaydı ile Filo tahsisi **aynı transaction'da** yazılır (ADR-006).
+3. Görevli, kilidi yalnızca tahsis kendisindeyken açabilir. Saha kilit komutu tahsis kontrolünden geçer.
+4. Görev tamamlanınca tek bir Filo komutu çalışır: "tahsisi bırak ve hizmet durumunu X yap". Bu komut görev kaydıyla aynı transaction'dadır, böylece arızalı araç arada kiralanabilir görünmez (inceleme K3).
+5. Tetikleyen koşul kalkarsa görev "geçersiz" olur. Tahsis almışsa aynı yoldan bırakır.
+6. Zamanlayıcı son tarihi yaklaşan ve geçen görevleri bulur, uyarı olayını görev başına bir kez yayınlar.
 
-### 6.5 U-Net bildirimi (FR-RP-01, FR-RP-02)
+### 6.5 U-Net gönderimi (FR-RP-01…06, ADR-019)
 
-1. Veri paylaşımı modülü konum ve yolculuk olaylarını dinler. Sıklık kuralını uygular ve gönderilecek kaydı **kendi kuyruk tablosuna** yazar.
-2. Gönderici kuyruğu sırayla işler. Hata alırsa artan aralıklarla yeniden dener.
-3. "En eski gönderilmemiş kaydın yaşı" metrik olarak yayınlanır. Yasal pencere (10 dk) aşılmadan önce alarm verir.
+1. Veri paylaşımı modülü konum ve yolculuk olaylarını dinler, sıklık kuralını uygular ve gönderilecek kaydı **kendi kuyruk tablosuna** yazar. Park hâlindeki değişim için mesafe eşiği ayarlanabilir (varsayılan 25 m). Bu eşik, GPS sapmasının her raporu "değişim" yapmasını önler.
+2. Yolculuk başlayınca sözleşme verisi Hesap'tan bir **okuma arayüzüyle** alınır. Şifre çözme Hesap'ın içinde yapılır ve her erişim denetim kaydına yazılır.
+3. Gönderici kuyruğu sırayla işler. Hata alırsa artan aralıklarla yeniden dener.
+4. "En eski gönderilmemiş kaydın yaşı" metrik olarak yayınlanır. Alarm, yasal pencere (10 dk) dolmadan önce bir eşikte (varsayılan 7 dk) çalar.
+5. U-Net biçimi belli olunca yalnızca adaptör yazılır. Biçim belli olana kadar sahte adaptör kullanılır; alan adları MDS Provider'dan alınır.
+
+### 6.6 Ödeme (FR-PY-*, ADR-024)
+
+1. Ödeme yöntemi eklenirken kart bilgisi doğrudan sağlayıcıya gider. Core yalnızca token'ı saklar.
+2. Provizyon tutarı fiyat planından hesaplanır. Yolculuk sırasında çalışan ücret provizyonun belirli bir oranına (varsayılan %80) gelince ek provizyon istenir.
+3. Bitişte ücret, kiralamanın istendiği andaki fiyat planı sürümüyle ve yuvarlama kuralıyla hesaplanır. Tahsilat provizyonlar üzerinden yapılır. Karşılanamayan fark borç olur.
+4. **Belirsiz sonuç:** Sağlayıcı zaman aşımına düşerse adaptör, aynı işlemi yeniden denemeden önce sağlayıcıya işlemin durumunu sorar. Her ödeme adaptörü ya idempotency anahtarını ya da durum sorgusunu desteklemek zorundadır.
+5. Fatura, takılabilir e-fatura/e-Arşiv adaptörü ile kesilir.
 
 ## 7. Kararlar (ADR)
 
 ### ADR-001 — Modüler monolit + ayrı cihaz geçidi
-- **Bağlam:** 10 context, 2 backend geliştirici, küçük ölçek (02 §4). Cihaz iletişimi diğerlerinden farklı: sürekli mesaj alır, iş kuralı az, kesintiye hassas.
-- **Karar:** 9 context tek bir süreçte, modül olarak çalışır. Cihaz iletişimi ayrı bir servistir. Modül sınırları mimari testlerle korunur.
+- **Bağlam:** 11 context (biri hazır çözüm), 2 backend geliştirici, küçük ölçek (02 §4). Cihaz iletişimi diğerlerinden farklı: sürekli mesaj alır, iş kuralı az, kesintiye hassas.
+- **Karar:** 9 iş context'i tek bir süreçte, modül olarak çalışır. Cihaz iletişimi ayrı bir servistir. Kimlik doğrulama Keycloak'tır (ADR-009). Modül sınırları mimari testlerle korunur.
 - **Elenen:**
   - *Context başına mikroservis:* 2 kişiyle 10 servisi dağıtmak, izlemek ve sürümlemek işletme yükünü katlar; ölçek bunu istemiyor.
-  - *Tek monolit (cihaz geçidi dahil):* Her iş kodu dağıtımında MQTT bağlantısı düşer, yük artışı API'yi etkiler.
-- **Bedel:** Modüller aynı süreçte. Bir modülün bellek sızıntısı hepsini etkiler. Bir modülü ayırmak gerekirse sınırlar hazır, ama iş yine de gerekir.
+  - *Tek monolit (cihaz geçidi dahil):* Her iş kodu dağıtımında MQTT bağlantısı düşer, telemetri yükü API'yi etkiler.
+- **Bedel:** Modüller aynı süreçte, yani bir modülün bellek sızıntısı hepsini etkiler. Filo ile Kiralama/Saha aynı veritabanına bağlıdır (ADR-006).
 
 ### ADR-002 — .NET
 - **Bağlam:** Gereksinimlerin hiçbiri belirli bir dili zorunlu kılmıyor.
 - **Karar:** .NET (C#).
-- **Gerekçe:** Proje sahibinin uzmanlığı ve yetkinlik hedefi. Ayrıca güçlü tip sistemi, olgun EF Core + Npgsql + PostGIS desteği, MQTT ve OpenTelemetry kütüphaneleri.
-- **Elenen:** Go (cihaz geçidi için uygun, ama iki dil iki ekip yükü getirir), Java/Kotlin (benzer, ekipte uzmanlık yok).
-- **Bedel:** Yok denecek kadar az; açıkça "ekibin dili" kararı.
+- **Gerekçe:** Proje sahibinin uzmanlığı ve yetkinlik hedefi. Ayrıca olgun EF Core + Npgsql + PostGIS desteği, MQTT ve OpenTelemetry kütüphaneleri.
+- **Elenen:** Go (cihaz geçidi için uygun, ama iki dil küçük ekipte bakım yükü getirir), Java/Kotlin (benzer, ekipte uzmanlık yok).
+- **Bedel:** Açıkça bir "ekibin dili" kararı.
 
 ### ADR-003 — PostgreSQL + PostGIS; iki veritabanı
-- **Bağlam:** Coğrafi sorgular (bölge, yakındaki araç), güçlü kısıtlar (NFR-CON-01), Türkiye'de kendi barındırma (NFR-OPS-04), saniyede ~1.200 yazma (tasarım payı).
-- **Karar:** PostgreSQL + PostGIS. Core için tek veritabanı, context başına şema. Telemetri için ayrı veritabanı, günlük partition.
+- **Bağlam:**
+  - Coğrafi sorgular gerekiyor (bölge, yakındaki araç).
+  - Güçlü kısıtlar ve modüller arası tek transaction gerekiyor (NFR-CON-01, ADR-006).
+  - Veri Türkiye'de, kendi sunucumuzda durmalı (NFR-OPS-04).
+  - Tasarım payında saniyede ~1.000 telemetri yazması var.
+- **Karar:**
+  - PostgreSQL + PostGIS.
+  - Core için tek veritabanı, context başına şema.
+  - Telemetri için ayrı veritabanı: `device_ts`'e göre günlük partition, birincil anahtar `(device_id, epoch, seq, device_ts)`, bir DEFAULT partition (§5).
+  - U-Net kuyruğu Core veritabanında (ADR-019).
 - **Elenen:**
-  - *Context başına ayrı veritabanı sunucusu:* Ölçek bunu istemiyor; şema ayrımı ve şemalar arası FK yasağı aynı sınırı sağlıyor.
-  - *Zaman serisi veritabanı (InfluxDB, TimescaleDB eklentisi):* Bu yük yerleşik partition ile karşılanıyor; yeni bir bileşen eklemek gerekmiyor.
-  - *MongoDB:* Kısıt ve transaction ihtiyacı ilişkisel modelde daha doğal.
-- **Bedel:** Telemetri veritabanı büyür (~10 milyon satır/gün). Partition silmeyle yönetilir.
+  - *Context başına ayrı veritabanı sunucusu:* Ölçek bunu istemiyor. Şema ayrımı ve şemalar arası FK yasağı aynı sınırı sağlıyor. Ayrıca ADR-006'nın tek transaction'ını imkânsız kılar.
+  - *Zaman serisi veritabanı (InfluxDB, TimescaleDB eklentisi):* Bu yük yerleşik partition ile karşılanıyor; yeni bir bileşen gerekmiyor.
+  - *Alım zamanına göre partition:* Gece yarısını geçen bir tekrar başka partition'a düşer ve yakalanmaz.
+- **Bedel:**
+  - Telemetri veritabanı günde ~2,6 milyon satır büyür; partition silmeyle yönetilir.
+  - DEFAULT partition'ın ayrı bir temizlik kuralı var.
+  - Core DB yazma yükü §5'te hesaplandı ve yük testinde ölçülecek.
 
 ### ADR-004 — MQTT 5 + Mosquitto
-- **Bağlam:** Mobil ağdaki cihazlar; çevrimdışı cihaza komutun beklemesi (FR-RT-05); bağlantı kopmasının algılanması (FR-DV-04); cihaz başına yetki (FR-DV-06).
-- **Karar:** MQTT 5, QoS 1, kalıcı oturum, LWT. Aracı olarak Mosquitto.
+- **Bağlam:**
+  - Cihazlar mobil ağda.
+  - Çevrimdışı cihaza komutun ulaşması gerekiyor (FR-RT-05).
+  - Bağlantı kopması algılanmalı (FR-DV-04).
+  - Yetki cihaz başına olmalı (FR-DV-06).
+- **Karar:**
+  - MQTT 5, QoS 1, kalıcı oturum, LWT. Aracı olarak Mosquitto.
+  - **Komutların doğruluk kaynağı aracının kuyruğu değil, geçidin komut tablosudur.** Cihaz bağlanınca geçit bekleyen komutları yeniden gönderir; cihaz komut kimliğiyle tekilleştirir.
+  - Aracının kalıcı kuyruğu yalnızca hızlandırıcıdır.
 - **Elenen:**
-  - *HTTP polling:* Cihaza komut iletmek gecikmeli ve pil tüketimi yüksek.
+  - *HTTP polling:* Komut gecikir, pil tüketimi yüksek.
   - *WebSocket + kendi protokolümüz:* Kalıcı oturum, LWT ve QoS'u yeniden icat etmek gerekir.
-  - *Kümelenebilen bir aracı:* 3.000 cihazın 10 katı tek Mosquitto ile karşılanır. Gerekirse protokol aynı kaldığı için aracı değiştirilebilir.
-- **Bedel:** Mosquitto tek düğüm, yani aracı yeniden başlarken cihazlar kısa süre kopar. LWT ve kalıcı oturum bunu tolere eder.
+  - *Kümelenebilen bir aracı:* Tasarım payı tek Mosquitto ile karşılanır. Protokol aynı kaldığı için aracı sonradan değiştirilebilir.
+  - *Komutu yalnızca aracının kuyruğuna bırakmak:* Mosquitto'nun klasik kalıcılığı belleği periyodik olarak diske yazar, yani çökmede son kayıttan sonraki komutlar kaybolur. Cihazın oturum süresi dolunca kuyruğu da silinir (inceleme T1). Mosquitto 2.1'in SQLite kalıcılık eklentisi değişiklikleri hemen yazar; isteğe bağlı bir iyileştirmedir.
+- **Bedel:** Mosquitto tek düğüm; aracı yeniden başlarken cihazlar kısa süre kopar. LWT, kalıcı oturum ve geçidin yeniden gönderimi bunu tolere eder.
 
-### ADR-005 — RabbitMQ + outbox/inbox
+### ADR-005 — RabbitMQ; taşıma kütüphanesi 5. aşamada
 - **Bağlam:** İki süreç arası ve modüller arası olaylar; kayıp ve çift işleme yok (NFR-CON-01).
-- **Karar:** RabbitMQ, MassTransit **8.x** ile (v9 ticari lisanslı). Kendi outbox/inbox tablolarımız.
+- **Karar:**
+  - Aracı RabbitMQ. Outbox ve inbox bizim tablolarımızda (ADR-015).
+  - Taşıma katmanı (topoloji, tüketici, yeniden deneme) için kütüphane **5. aşamada** seçilir. Seçenekler:
+    1. MassTransit 8.x: v9 ticari lisanslı. v8 için resmî duyuruya göre yamalar "en az 2026 sonuna kadar" planlı, yani bakım süresi bitiyor.
+    2. MassTransit 8'in topluluk fork'u (OpenTransit).
+    3. `RabbitMQ.Client` üzerinde ince bir kendi katmanımız.
+  - Outbox/inbox bizde olduğu için kütüphane değişimi taşıma katmanıyla sınırlıdır.
 - **Elenen:**
   - *Kafka:* Olay geçmişini yeniden oynatma ihtiyacı yok, ölçek küçük; işletmesi ağır.
-  - *Yalnızca süreç içi olaylar:* Cihaz geçidi ayrı süreç; ayrıca modüller arası kalıcılık gerekiyor.
-  - *Olay iletimi için MQTT:* Cihaz protokolü ile iş olaylarını karıştırır.
-- **Bedel:** İşletilecek bir bileşen daha. MassTransit 8'in destek süresi sınırlı; ileride ya kendi ince katmanımız ya da başka bir kütüphane.
+  - *Yalnızca süreç içi olaylar:* Cihaz geçidi ayrı bir süreç; ayrıca kalıcılık gerekiyor.
+  - *İş olayları için MQTT:* Cihaz protokolü ile iş olaylarını karıştırır.
+- **Bedel:** İşletilecek bir bileşen daha. Kütüphane kararı ertelendi.
 
-### ADR-006 — Araç tahsisi: Filo'da, senkron komut ve lease ile
-- **Bağlam:** 03 §3.1: "araç aynı anda tek sahibe ait" değişmezi Filo'da. Kiralama ve saha aracı Filo'dan almalı. Genel kural ise "modüller arası durum değişikliği yalnızca olayla".
-- **Karar:** Tahsis, bu kuralın **tek istisnası**. Süreç içi senkron bir komut olarak çalışır. Değişmezi Filo'daki kısmi unique indeks korur. Tahsis bir lease ile oluşur ve sahibi onaylamazsa düşer.
-- **Elenen:** *Olayla tahsis (komut + cevap mesajı):* Kurala uyar, ama sürücü "araç dolu" cevabını kiralama kaydedildikten sonra, sorgulayarak öğrenir. Ayrıca her reddedilen istek için bir kiralama kaydı ve telafi gerekir.
-- **Bedel:** Kiralama ve saha, Filo modülü çalışmadan araç alamaz. Aynı süreçte oldukları için bu kabul edilebilir. Lease süresi kadar "hayalet tahsis" görülebilir.
+### ADR-006 — Araç tahsisi Filo'da, çağıranın transaction'ında
+- **Bağlam:**
+  - 03 §3.1'e göre "araç aynı anda tek sahibe ait" değişmezi Filo'da.
+  - Kiralama ve Saha aracı Filo'dan almalı.
+  - Görev bitince tahsisin bırakılması ve yeni hizmet durumu tek adımda olmalı.
+  - Genel kural ise "modüller arası durum değişikliği yalnızca olayla".
+- **Karar:**
+  - Filo'nun tahsis komutları (tahsis et, fazı değiştir, bırak, bırak + hizmet durumunu değiştir) **çağıranın veritabanı transaction'ına katılır**. Değişmezi Filo şemasındaki kısmi unique indeks korur.
+  - Tahsis, sahibin kaydı (kiralama ya da görev) ve outbox ya birlikte yazılır ya hiç yazılmaz.
+  - Bu, olay kuralının **istisnasıdır**; başka bir istisna yalnızca yeni bir ADR ile eklenir.
+- **Elenen:**
+  1. *Lease ile ayrı transaction:* Kiralama yazılıp tahsis onaylanmadan çökme olursa lease düşer ve araç iki kez kiralanabilir. Onayı güvenilir yapmak, lease temizleyicisi ve PostgreSQL'in indeks koşulunda `now()` kullanılamaması ek karmaşıklık getirir (inceleme K1, T2).
+  2. *Olayla tahsis (komut + cevap mesajı):* Kurala uyar, ama sürücü "araç dolu" cevabını sorgulayarak öğrenir ve her ret için telafi gerekir.
+- **Bedel:**
+  - Filo, Kiralama ve Saha **aynı veritabanında kalmak zorundadır**. Filo ayrı bir servise taşınırsa bu ADR, 1. alternatife ve onun telafilerine dönerek yeniden yazılmalıdır.
+  - Modüller arasında paylaşılan bir transaction, mimari testlerde açıkça izin verilen tek bağımlılıktır.
 
 ### ADR-007 — Bölge kuralı cihazda uygulanır, sunucu denetler
-- **Bağlam:** Yönetmelik 16(10): yaklaşınca uyarı, girince kademeli 6 km/sa'e düşüş. Sadece sunucuda değerlendirmenin gecikmesi = telemetri aralığı (5 sn) + işleme (≤ 2 sn). 25 km/sa'te bu ~50 m eder. Bağlantı kopukken hiç uygulanmaz.
-- **Karar:** Bölge seti cihaza indirilir, cihaz anında uygular. Sunucu aynı kuralı bağımsız değerlendirir. Gerekirse hız komutu gönderir ve ihlali kaydeder.
+- **Bağlam:**
+  - Yönetmelik 16(10): yaklaşınca uyarı, girince kademeli olarak 6 km/sa'e düşüş.
+  - Kural yalnızca sunucuda değerlendirilirse gecikme telemetri aralığı (5 sn) + işleme (≤ 2 sn) olur. 25 km/sa'te bu ~50 m eder.
+  - Bağlantı kopukken sunucu kuralı hiç uygulanamaz.
+- **Karar:**
+  - Bölge seti, kalıcı bir MQTT konusu üzerinden cihazlara dağıtılır ve cihaz kuralı anında uygular.
+  - Sunucu aynı kuralı bağımsız değerlendirir. Gerekirse süreli hız komutu gönderir ve ihlali kaydeder.
+  - Geçerli hız sınırı, iki kaynağın küçük olanıdır (§6.3).
+  - Bölge seti, cihaz protokolünün **opsiyonel** özelliğidir (ADR-017). Desteklemeyen cihazda yalnızca sunucu yolu çalışır.
 - **Elenen:**
-  - *Yalnızca sunucuda:* ~50 m gecikme, bağlantı kopukken kuralsız sürüş; yasal risk.
+  - *Yalnızca sunucuda:* ~50 m gecikme ve bağlantı kopukken kuralsız sürüş; yasal risk.
   - *Yalnızca cihazda:* Eski set sürümündeki ya da hatalı cihazı fark etmeyiz.
-- **Bedel:** Cihaz protokolüne bir komut (`sync_zones`) ve set sürümü alanı eklenir. Simülatör bölge değerlendirmesi yapmalı. Gerçek donanımın bunu destekleyip desteklemediği üreticiye bağlı; desteklemeyen cihazda sunucu yolu tek başına çalışır.
+  - *Cihaza tek tek komutla dağıtım:* 3.000 komut, yeni bağlanan cihaz için ayrı mantık. Kalıcı konu bunu kendiliğinden çözer.
+- **Bedel:**
+  - Set boyutunun bir üst sınırı var.
+  - Simülatör bölge değerlendirmesi yapmalı.
+  - Gerçek donanımın bunu destekleyip desteklemediği üreticiye bağlı (§11).
 
-### ADR-008 — Redis yok, ölçülen ihtiyaç olursa eklenir
-- **Bağlam:** Yakındaki araç sorgusu ~3.000 araç üzerinde. Cihaz son durumu saniyede ~120 güncelleme.
-- **Karar:** Başlangıçta önbellek yok. PostGIS GiST indeksi ve PostgreSQL yeterli. Yük testinde (tasarım payı) bir eşik aşılırsa önbellek bir ADR ile eklenir.
+### ADR-008 — Redis yok; ölçülen ihtiyaç olursa eklenir
+- **Bağlam:** Yakındaki araç sorgusu ~3.000 araç üzerinde yapılıyor. Cihaz son durumu yoğun saatte saniyede ~81 güncelleme alıyor.
+- **Karar:** Başlangıçta önbellek yok; PostGIS GiST indeksi ve PostgreSQL yeterli. Yük testinde (tasarım payı) bir eşik aşılırsa önbellek bir ADR ile eklenir.
 - **Elenen:** *Redis GEO + son durum hash'i:* Hızlı, ama ikinci bir doğruluk kaynağı, tutarlılık sorunu ve bir bileşen daha getirir; ihtiyaç ölçülmedi.
-- **Bedel:** Yük testi bir ihtiyaç gösterirse sonradan eklenir. Bu bilinçli: "önce ölç, sonra ekle".
+- **Bedel:** Bilinçli bir "önce ölç, sonra ekle".
 
 ### ADR-009 — Kimlik doğrulama Keycloak'ta, hesap kuralları core'da
-- **Bağlam:** 03 §4: Kimlik "Genel" bir context; hazır çözüm tercih edilir. Personel için rol ve ileride SSO gerekir. Sözleşme, yaş ve uygunluk ise alana özgü.
-- **Karar:** Giriş, token, refresh, roller Keycloak'ta (OIDC). Core'daki **Hesap** modülü yalnızca alana özgü kısmı tutar: sözleşme onayı, yaş durumu, kiralamaya uygunluk.
+- **Bağlam:**
+  - 03 §4'te Kimlik doğrulama "Genel" bir context; genel context'ler için hazır çözüm tercih edilir.
+  - Personel rolleri ve ileride SSO gerekiyor.
+  - Sözleşme, yaş, telefon ve uygunluk ise alana özgü.
+- **Karar:**
+  - Giriş, token, refresh ve roller Keycloak'ta. Uygulamalar OIDC Authorization Code + PKCE ile giriş yapar.
+  - Core yalnızca token'ı doğrular ve rolleri yetki politikalarına çevirir.
+  - Core'daki **Hesap** modülü alana özgü kısmı tutar.
+- **Hesap açma akışı:**
+  1. Kullanıcı Keycloak'ta kayıt olur.
+  2. Core'a ilk kimliği doğrulanmış çağrıda `POST /accounts/me` ile hesap açılır ve *Hesap açıldı* olayı çıkar.
+  - Keycloak'tan olay dinlenmez. Böylece core ile Keycloak arasında tek yönlü ve standart (OIDC) bir bağ kalır.
+- **Değiştirilebilirlik:** Sahte bir sağlayıcı yazılmaz; bağ OIDC standardıdır. OIDC uyumlu başka bir sağlayıcı yalnızca yapılandırmayla takılır. Testlerde gerçek bir Keycloak konteyneri kullanılır.
+- **KVKK:** Kişisel veri iki yerdedir. Silme isteğinde Hesap önce kendi alanlarını anonimleştirir, sonra Keycloak'ın yönetim API'siyle kullanıcıyı siler. İki adım da denetim kaydına yazılır.
+- **Yetkinlik etkisi:** Eski "Güvenlik — JWT ve refresh token" kanıtı (kendi token kodumuz) bu kararla ortadan kalkar. Yerine şunlar gelir:
+  - OIDC/PKCE entegrasyonu ve token doğrulama
+  - Rol → politika yetkilendirmesi ve `403` testleri
+  - Rate limiting (`429` testleri)
+  - Cihaz kimlik doğrulaması ve ACL (ADR-018)
+  - T.C. kimlik no şifreleme ve denetim kaydı
+  - Keycloak realm yapılandırmasının koda dökülmesi
+
+  Yetkinlik satırının başlığı "Güvenlik — kimlik ve yetki" olarak güncellenir (5. aşama).
 - **Elenen:** *Kendi kimlik sistemimiz (JWT + refresh token rotasyonu):* Güvenlik kodu yazmak ve bakımını yapmak gerekir; "genel context'e hazır çözüm" ilkesine aykırı.
-- **Bedel:** Geliştirme ortamı ağırlaşır (bir konteyner daha). Keycloak yapılandırması (realm, client) koda dökülmeli.
+- **Bedel:** Geliştirme ortamı ağırlaşır (bir konteyner daha). Realm ve client yapılandırması koda dökülmeli.
 
 ### ADR-010 — Gözlemlenebilirlik: OpenTelemetry
-- **Bağlam:** NFR-OBS-01: tek iz boyunca HTTP → olay → MQTT → onay; yasal sürelerin metriği.
-- **Karar:** OpenTelemetry (trace, metrik, log). İz bağlamı integration event'lerde ve MQTT 5 user property'lerinde taşınır. Yasal süreler için metrikler: görev son tarihi, U-Net gecikmesi, filo bandı.
+- **Bağlam:** NFR-OBS-01: HTTP → olay → MQTT → onay yolu tek bir izde görülmeli; yasal sürelerin metriği tutulmalı.
+- **Karar:**
+  - OpenTelemetry (trace, metrik, log).
+  - İz bağlamı iş olaylarında taşınır. MQTT 5 cihazlarda user property ile taşınır; MQTT 3.1.1 adaptörlerinde komut kimliği üzerinden eşlenir.
+  - Yasal süreler için metrikler: görev son tarihi, U-Net gecikmesi, filo bandı, bölge seti sürüm uyumsuzluğu.
 - **Elenen:** Sağlayıcıya özel SDK'lar: sağlayıcı bağımlılığı getirir (NFR-OPS-03).
-- **Bedel:** MQTT'de iz yayılımını elle yazmak gerekir.
+- **Bedel:** MQTT'de iz yayılımı elle yazılır.
 
 ### ADR-011 — Dağıtım: Docker Compose (geliştirme), Kubernetes + Terraform (gösterim)
-- **Bağlam:** NFR-OPS-01: tek komutla yerel ortam. NFR-AVL-01: %99,9 için kesintisiz dağıtım.
-- **Karar:** Geliştirme Docker Compose ile yapılır. Üretim benzeri ortam yerel bir Kubernetes kümesidir (kind), Terraform ile kurulur ve Helm ile dağıtılır.
+- **Bağlam:** NFR-OPS-01: tek komutla yerel ortam.
+- **Karar:** Geliştirme Docker Compose ile yapılır. Üretim benzeri ortam yerel bir Kubernetes kümesidir (kind). Küme Terraform ile kurulur, uygulama Helm ile dağıtılır.
 - **Gerekçe (dürüst):** Bu ölçek için tek bir sanal makine ve Compose da yeterli olabilir. Kubernetes iki nedenle seçildi:
   - Proje sahibinin yetkinlik hedefi.
   - Türkiye'deki yönetilen Kubernetes hizmetlerine taşınabilirlik.
+
+  %99,9 hedefi bu karara dayanmaz (ADR-013).
 - **Bedel:** İşletme bilgisi gerektirir. Gerçek bir bulut ortamı gösterilmez.
 
-### ADR-012 — Saklama varsayılanları ayarlanabilir
-- **Bağlam:** Yasal saklama süreleri doğrulanamadı (02 §1).
-- **Karar:** Ham telemetri 90 gün, iş kayıtları 10 yıl. İkisi de ayardan gelir. KVKK silme isteğinde kişisel alanlar anonimleştirilir.
-- **Bedel:** Bir hukukçu görüşü gelince varsayılanlar değişebilir; kod değişmez.
+### ADR-012 — Saklama: veri sınıfına göre
+- **Bağlam:** Yasal saklama süreleri doğrulanamadı. KVKK, amaç bitince kişisel verinin silinmesini ya da anonimleştirilmesini ister (periyodik imha). Şikâyet, ters ibraz ve kaza incelemesi aylar sonra gelebilir.
+- **Karar:** Her süre ayardan gelir, bir imha işi süresi dolanı uygular. Varsayılanlar:
 
-## 8. Kalite senaryoları: hangi mekanizma neyi karşılıyor
+  | Veri sınıfı | Varsayılan | Süre dolunca |
+  |---|---|---|
+  | Ham telemetri (DEFAULT partition dahil) | 90 gün | Silinir |
+  | Yolculuk güzergâh özeti (FR-RT-11) | 2 yıl | Silinir |
+  | Yolculuk kaydı (zaman, ücret, araç) | 10 yıl | Kişisel alanlar anonimleştirilir |
+  | Fatura ve ödeme kaydı | 10 yıl | Saklanır |
+  | Vaka ve kaza telemetri penceresi | 10 yıl | Kişisel alanlar anonimleştirilir |
+  | Hesap (silme isteği ya da hareketsizlik) | İstekte | Anonimleştirilir; finansal kayıt kalır |
+
+  10 yıllık süre Türk Ticaret Kanunu'nun ticari defter ve belgeler için öngördüğü süreye dayanan bir varsayımdır. 2 yıl ters ibraz ve şikâyet pencerelerini kapsaması için seçildi. İkisi de hukukçuya doğrulatılacak (§11).
+- **Bedel:** Bir hukukçu görüşü gelince yalnızca ayar değişir.
+
+### ADR-013 — Erişilebilirlik ve yedekleme
+- **Bağlam:** NFR-AVL-01 (%99,9, core için tasarım hedefi) ve NFR-AVL-03 (RPO ≤ 5 dk, RTO ≤ 1 saat). Bu projede PostgreSQL, Mosquitto ve RabbitMQ tek kopya çalışıyor.
+- **Karar:**
+  - **Bu projede ölçülmez.** Hedefin nasıl karşılanacağı operatör için yazılır:
+    - PostgreSQL: akış replikasyonlu bir yedek + sürekli WAL arşivi ile zamana dönük kurtarma (PITR). RPO'yu WAL arşivleme aralığı belirler.
+    - RabbitMQ: quorum kuyrukları ile 3 düğüm.
+    - Mosquitto: tek düğüm kalır. Kesinti, cihaz yeniden bağlanması ve geçidin yeniden gönderimiyle tolere edilir.
+    - Core API ve geçit: en az 2 kopya.
+  - Zamanlanmış işler çok kopyada güvenlidir (`SKIP LOCKED` ya da advisory lock).
+  - Projede gösterilenler:
+    - Core API'nin çok kopyada doğru çalıştığı (7.x yük testi).
+    - Yedekten geri yükleme betiği.
+- **Elenen:** Bu projede tam HA kurmak: ölçeğe ve amaca göre pahalı.
+- **Bedel:** %99,9 iddiası bir tasarım iddiasıdır, kanıtlanmış bir ölçüm değildir. 02'de de böyle yazıyor.
+
+### ADR-014 — Uzun işlemler için `202` + durum sorgulama
+- **Bağlam:** Kilit açma, provizyon ve cihaz gidiş-dönüşü nedeniyle 1–3 sn sürer.
+- **Karar:** `POST /rentals` `202 Accepted` + `Location` döner; istemci `GET /rentals/{id}` ile durumu sorgular. Bitiş de aynı biçimdedir.
+- **Elenen:**
+  - *HTTP isteğini açık tutmak:* Bağlantı ve iş parçacığı tutar; mobil ağda kopar.
+  - *WebSocket/SSE:* İleride eklenebilir; sorgulamanın yerini almaz, üstüne gelir.
+- **Bedel:** İstemci sorgulama yapar.
+
+### ADR-015 — Kendi outbox/inbox tablolarımız; konum olayları sürümlü durum aktarımı
+- **Bağlam:** İş olaylarında kayıp ve çift etki olmamalı. Konum olayları ise yüksek hacimli ve her biri bir öncekinin yerini alıyor.
+- **Karar:**
+  - **İş olayları:** Her modülün kendi şemasında outbox ve inbox tablosu var; olay iş verisiyle aynı transaction'da yazılır. Kütüphanenin hazır outbox'ı kullanılmaz. Gerekçeler:
+    - Taşıma kütüphanesi değişebilir (ADR-005).
+    - Tahsis transaction'ı (ADR-006) modüllerin kendi tablolarını ister.
+    - Davranışın açıkça okunması ve test edilmesi istenir.
+  - **Konum ve batarya olayları:** Geçit bunları outbox'sız yayınlar. Her olay `(epoch, seq)` sürümü taşır. Tüketici yalnızca elindekinden daha yeni sürümü uygular, inbox kullanmaz. Bir olayın kaybını bir sonraki telafi eder; bitiş anındaki tazelik ADR-016 ile güvenceye alınır.
+- **Elenen:**
+  - *Kütüphanenin hazır outbox'ı:* Kütüphaneye bağlanır; ADR-006'nın paylaşılan transaction'ı ile uyumu belirsiz.
+  - *Konum olaylarını da outbox/inbox'tan geçirmek:* Tasarım payında saniyede binlerce ek satır yazar ve hiçbir garanti eklemez.
+- **Bedel:** Outbox aktarıcısı ve inbox temizliği bizim kodumuz. Konum olayları için "en fazla bir kez" kabul edildi.
+
+### ADR-016 — Bitişte iki ayrı süre ve konum tazeliği
+- **Bağlam:** Sürücü beklememeli. Çevrimdışı araç açık kalmamalı. Eski konumla bitiş izni sorulmamalı (inceleme K4, K5).
+- **Karar:**
+  - Kiralamanın bekleme süresi kısa (60 sn). Kilit komutunun teslim süresi uzun (24 saat).
+  - "Kilit bekliyor", komut onayına değil telemetrideki kilit durumuna bağlı.
+  - Bitişte konum eşikten eskiyse cihazdan anlık konum istenir. Gelmezse bitiş kabul edilir ve işaretlenir (§6.2).
+- **Elenen:**
+  - *Tek süre:* Ya sürücüyü bekletir ya da çevrimdışı aracı açık bırakır.
+  - *Eski konumda bitişi reddetmek:* Sürücü ödemeye devam eder.
+  - *Telefon konumunu izin için kullanmak:* Değiştirilebilir.
+- **Bedel:** Konumu doğrulanamamış bitişler kontrol görevi üretir. Bu görevlerin oranı metrik olarak izlenir.
+
+### ADR-017 — Core açık bir cihaz protokolü yayınlar
+- **Bağlam:** Tasarım cihazdan şunları bekliyor: `(epoch, seq)`, komut tekilleştirme, kilit durumu, devrilme, çevrimdışı tampon, bölge seti. Hazır IoT modülleri ise çoğu zaman kendi protokolleriyle gelir.
+- **Karar:** Core, MQTT 5 tabanlı ve sürümlü bir cihaz protokolü yayınlar (`docs/device-protocol.md`, uygulama sırasında yazılır). Özellikler iki sınıfa ayrılır:
+
+  | Sınıf | Özellikler | Yoksa |
+  |---|---|---|
+  | **Zorunlu** | Cihaz başına kimlik bilgisi, `(epoch, seq)`, telemetri (konum + doğruluk, batarya, hız, kilit durumu), komut kimliğiyle tekilleştirme, onay/ret + neden, hareket hâlinde kilidi reddetme, devrilme olayı | Cihaz desteklenmez |
+  | **Opsiyonel** | Bölge seti ve set sürümü, çevrimdışı tampon + toplu gönderim, MQTT 5 user property ile iz bağlamı | Sunucu tarafı bölge denetimi · güzergâhta boşluk · iz komut kimliğiyle eşlenir |
+
+  Protokolü farklı olan üretici için cihaz geçidinde bir **adaptör** (ACL) yazılır. MQTT 3.1.1 cihazlar adaptörle desteklenir.
+- **Elenen:** *Tek bir üreticinin protokolüne uymak:* Core üreticiye bağlanır.
+- **Bedel:** Protokol bir sözleşmedir ve sürümlenmelidir. Gerçek üreticilerin desteği doğrulanmadı (§11).
+
+### ADR-018 — Cihaz kimlik doğrulaması
+- **Bağlam:** Gereken: cihaz başına kimlik, kanal bazlı yetki ve iptal (FR-DV-06, NFR-SEC-02).
+- **Karar:**
+  - İlk sürümde cihaz başına kullanıcı adı + rastgele parola, TLS üzerinden. Parolayı cihaz geçidi üretir ve yalnızca bir kez gösterir; saklanan değer özetlenmiştir.
+  - ACL kuralı: cihaz yalnızca kendi konularına yazar.
+  - Kimlik bilgisinin Mosquitto'ya nasıl yükleneceği 5. aşamada mevcut koda bakılarak seçilir. Seçenekler: parola dosyası + yeniden yükleme ya da dinamik güvenlik eklentisi.
+  - İptal: cihaz değişince ya da hizmetten çıkınca kimlik bilgisi silinir ve oturum kapatılır.
+- **Elenen (şimdilik):** *İstemci sertifikası (mTLS):* Daha güçlü, ama bir sertifika otoritesi, yenileme ve iptal listesi gerektirir. Sonraki bir ADR'nin konusudur.
+- **Bedel:** Parola tabanlı kimlik, cihazdan sızarsa yenilenmesi gerekir.
+
+### ADR-019 — U-Net gönderimi Core'da, Veri paylaşımı modülünde
+- **Bağlam:** U-Net'in istediği veri: konum + yolculuk durumu + sözleşme verisi + seri no/plaka. Bunların çoğu Core'da.
+- **Karar:**
+  - Veri paylaşımı modülü konum ve yolculuk olaylarını dinler ve kendi kuyruğunu Core DB'de tutar.
+  - Sözleşme verisini Hesap'ın denetimli okuma arayüzünden alır.
+  - Sıklık kuralı ve park hâlindeki mesafe eşiği bu modüldedir.
+- **Elenen:** *Cihaz geçidinde göndermek:* Ham konum orada, ama yolculuk durumu ve sözleşme verisi için geçit Core'a bağımlı olur.
+- **Bedel:** Konum olayları outbox'sız olduğundan (ADR-015) nadiren bir 3 dakikalık nokta kaçabilir. Bir sonraki konum 5 sn içinde geldiği için pencere korunur.
+
+### ADR-020 — Test stratejisi
+- **Bağlam:** Doğruluk iddiaları (NFR-CON-*) testle kanıtlanmalı. Test, proje sahibinin bir yetkinlik hedefi.
+- **Karar:**
+  - **Birim:** saf domain (durum makineleri, ücret hesabı, bölge kuralları).
+  - **Entegrasyon:** Testcontainers ile gerçek PostgreSQL/PostGIS, RabbitMQ, Mosquitto ve Keycloak; mock yok.
+  - **Zor problem testleri:** Çift tahsis yarışı, tekrar/sırasız telemetri, bağlantı kopması, geç onay, eski konumla bitiş. Bu testler silinmez ve atlanmaz.
+  - **Mimari testler:** Modül sınırları ve ADR-006'nın tek izinli istisnası.
+  - **Uçtan uca:** Simülatörün senaryo sürücüsüyle.
+  - **Yük:** k6 ile tasarım payında; sonuçlar bir performans raporunda.
+  - **Zaman:** Zaman bağımlı testlerde sahte saat kullanılır, bekleme yoktur.
+- **Elenen:** *Altyapıyı mock'lamak:* Asıl hatalar (kısıt, transaction, aracı davranışı) orada.
+- **Bedel:** Testler Docker ister ve yavaştır; CI'da kategoriye göre ayrılır.
+
+### ADR-021 — Lisans politikası: iki katman
+- **Bağlam:** Repo MIT. Seçilen bazı bileşenlerin lisansı izin verici değil:
+  - PostGIS: GPL-2.0+
+  - RabbitMQ: MPL-2.0
+  - k6: AGPL-3.0
+  - Terraform: BUSL-1.1
+- **Karar:**
+  - **Koda bağlanan kütüphaneler** (NuGet paketleri): MIT, Apache 2.0 ya da BSD. Ticari lisanslı sürümler kullanılmaz: MassTransit ≥ 9, FluentAssertions ≥ 8.
+  - **Ayrı süreç olarak çalışan sunucu ve araçlar** (veritabanı, aracılar, Keycloak, k6, Terraform): açık kaynak ya da kaynağı açık olmaları yeterli. Repo bunları dağıtmaz, yalnızca yapılandırmalarını içerir. PostGIS'in kendi SSS'sine göre PostGIS'i kullanan yazılıma GPL geçmez.
+  - Lisans kontrolü yeni bağımlılıkla birlikte PR'da yapılır.
+- **Bedel:** İki kural akılda tutulmalı. Terraform'un yerine OpenTofu her zaman bir seçenektir.
+
+### ADR-022 — Mevzuat profili
+- **Bağlam:** Core "her operatör için" iddiasında. Ama U-Net, UKOME, filo bandı ve T.C. no Türkiye'ye özgü (inceleme S4).
+- **Karar:**
+  - Alan modeli ülkeden bağımsızdır. Ülkeye özgü olan her şey ([TR] işaretli gereksinimler) bir **mevzuat profili**nde toplanır:
+    - Eşik ayarları: yaş, son tarihler, filo bandı, sıklıklar.
+    - Adaptörler: U-Net gönderimi, sözleşme verisi alanları, aylık rapor biçimi.
+  - Core yalnızca Türkiye profiliyle gelir. Profil sınırı mimari testlerle korunur: [TR] kodu yalnızca profil projesinde olabilir.
+- **Elenen:**
+  - *"Core Türkiye'ye özeldir" demek:* Daha basit, ama benimseyen geliştirici paydaşını (02 §2) dışarıda bırakır.
+  - *Tam çok ülkeli kurulum:* Kapsam dışı (01 §3).
+- **Bedel:** Bir proje ve bir arayüz katmanı daha. İkinci bir profil yazılmadıkça sınırın doğruluğu tam kanıtlanmış olmaz.
+
+### ADR-023 — Coğrafi tipler ve metre hesabı
+- **Bağlam:** Bölge içerme sorguları ve GBFS çıktısı `geometry` ister. GPS toleransı, en yakın izinli alan ve park mesafe eşiği ise metre ister. SRID 4326 `geometry` derece cinsinden hesaplar. Sorguda `geometry`'yi `geography`'ye çevirmek, `geometry` üzerindeki GiST indeksinin kullanılmasını engeller (inceleme T5).
+- **Karar:**
+  - Bölgeler `geometry(MultiPolygon, 4326)` olarak saklanır. Yanında `(geom::geography)` üzerinde **ifade GiST indeksi** tutulur.
+  - İçerme sorguları `geometry` üzerinde, metre isteyen sorgular `geography` ifadesi üzerinde çalışır. Her ikisi de indeksli.
+  - Araç konumu `geography(Point, 4326)`.
+  - Kural tek bir yerde yazılıdır. Testler, sorgu planında doğru indeksin kullanıldığını doğrular.
+  - Hatırlatma: NTS'de `X = boylam`, `Y = enlem`.
+- **Elenen:**
+  - *Her şeyi geography yapmak:* Bazı fonksiyonlar (kesişim geometrisi) geography'de sınırlı.
+  - *Metrik projeksiyon:* Doğru, ama tek şehre bağlı bir SRID seçmek profil sınırıyla çelişir.
+- **Bedel:** İki indeks; sorgularda hangi tipin kullanıldığına dikkat.
+
+### ADR-024 — Ödeme adaptörü sözleşmesi
+- **Bağlam:** Inbox, veritabanındaki etkiyi tekilleştirir; sağlayıcıya yapılan çağrıyı tekilleştirmez. Ödeme sağlayıcısı zaman aşımına düşerse sonuç belirsizdir (inceleme G4).
+- **Karar:** Her ödeme adaptörü şunları sağlar:
+  - Token'la ödeme yöntemi
+  - Provizyon, ek provizyon, tahsilat, bırakma, iade
+  - Her çağrıda idempotency anahtarı **ya da** işlem durumu sorgusu
+
+  Belirsiz sonuçta yeniden denemeden önce durum sorgulanır. Sahte sağlayıcı bu davranışları (gecikme, zaman aşımı, ret) ayarlanabilir biçimde taklit eder.
+- **Bedel:** Bu sözleşmeyi karşılamayan bir sağlayıcı desteklenmez.
+
+## 8. Kalite senaryoları
 
 | Senaryo | Mekanizma | Gereksinim |
 |---|---|---|
-| 50 sürücü aynı araca aynı anda basar | Filo tahsisinde kısmi unique indeks; kaybeden `409` | NFR-CON-01 |
+| 50 sürücü aynı araca aynı anda basar | Filo tahsisinde kısmi unique indeks, tek transaction; kaybeden `409` | NFR-CON-01 |
 | Sürücü ve saha görevlisi aynı araca aynı anda | Aynı tahsis indeksi | FR-OP-03 |
-| Ödeme sağlayıcısı tahsilat sırasında zaman aşımı verir | Tahsilat idempotency anahtarı ile tekrar; çift çekim yok | FR-PY-04 |
-| RabbitMQ 5 dk kapalı | Outbox birikir, aracı gelince boşalır; iş akışı yavaşlar ama veri kaybolmaz | NFR-AVL-02 |
-| Cihaz bodrumda, sürücü bitirir | Bitiş anı sabit; 60 sn sonra çevrimdışı bitiş; kilit komutu 24 saat bekler | FR-RT-05 |
-| Cihaz aynı mesajı 3 kez, ters sırada gönderir | `(device_id, epoch, seq)` birincil anahtar; son durum yalnızca daha yeni sıra ile | NFR-CON-02 |
-| U-Net 2 saat kapalı | Kuyruk birikir, alarm 10 dk'da çalar, servis gelince gönderilir | FR-RP-02 |
+| Kiralama yazılırken süreç çöker | Tahsis + kiralama + outbox tek transaction; yarım iş kalmaz | FR-RT-02 |
+| Aynı `Idempotency-Key` ile iki istek aynı anda | Anahtar indeksi ikinciyi bekletir; kayıtlı cevap döner | FR-RT-03 |
+| Bakım görevi biter | Tahsisi bırak + bakımda yap tek adımda; araç arada kiralanabilir görünmez | FR-OP-03 |
+| Ödeme sağlayıcısı tahsilatta zaman aşımı verir | Durum sorgusu, sonra idempotent yeniden deneme | FR-PY-04 |
+| RabbitMQ 5 dk kapalı | İş olayları outbox'ta birikir, aracı gelince boşalır; konum olayları kaybolur, sonraki konum telafi eder | NFR-AVL-02 |
+| Cihaz bodrumda, sürücü bitirir | Konum eski → anlık konum istenir → gelmez → bitiş kabul + işaret + kontrol görevi; kilit komutu 24 saat geçitte bekler; telemetri "kilitli" diyene kadar araç kiralanamaz | FR-RT-05, FR-RT-09 |
+| Sürücü bitirdikten sonra çevrimdışı araca binmeye devam eder | Geri gelen konumlar → bitişten sonra hareket → uyarı + vaka | FR-RT-10 |
+| Cihaz aynı mesajı 3 kez, ters sırada gönderir | `(device_id, epoch, seq, device_ts)` anahtarı; son durum yalnızca daha yeni sıra ile | NFR-CON-02 |
+| U-Net 2 saat kapalı | Kuyruk birikir, alarm 7. dakikada çalar, servis gelince gönderilir | FR-RP-02 |
 | Yasak bölgeye giren cihazın bağlantısı yok | Cihazdaki bölge seti uygulanır | FR-ZN-03 |
-| Core API yeniden dağıtılıyor | Cihaz geçidi mesaj almaya devam eder; olaylar kuyrukta bekler | ADR-001 |
+| Cihaz bölge setini desteklemiyor | Sunucu süreli hız komutu gönderir | FR-ZN-03 |
+| Core API yeniden dağıtılıyor | Cihaz geçidi mesaj almaya devam eder; iş olayları kuyrukta bekler | ADR-001 |
+| Mosquitto çöker | Cihazlar yeniden bağlanır; geçit bekleyen komutları yeniden gönderir | FR-RT-05 |
 
 ## 9. Teknoloji yığını özeti
 
@@ -321,21 +580,48 @@ sequenceDiagram
 |---|---|---|
 | Dil, çalışma zamanı | .NET 10, C# | 002 |
 | Uygulama biçimi | Modüler monolit + cihaz geçidi | 001 |
-| Veritabanı | PostgreSQL + PostGIS | 003 |
-| Cihaz protokolü | MQTT 5, Mosquitto | 004 |
-| Olay aracısı | RabbitMQ, MassTransit 8.x | 005 |
-| Kimlik | Keycloak (OIDC) | 009 |
+| Veritabanı | PostgreSQL + PostGIS | 003, 023 |
+| Cihaz protokolü | Core cihaz protokolü, MQTT 5, Mosquitto | 004, 017, 018 |
+| Olay aracısı | RabbitMQ; taşıma kütüphanesi 5. aşamada | 005, 015 |
+| Kimlik doğrulama | Keycloak (OIDC + PKCE) | 009 |
 | Gözlemlenebilirlik | OpenTelemetry | 010 |
-| Dağıtım | Docker Compose; kind + Terraform + Helm | 011 |
-| Test | xUnit, Testcontainers (gerçek konteyner), k6 (yük) | — |
-
-Lisanslar: Repo MIT. Bağımlılıklar MIT, Apache 2.0, BSD ya da EPL uyumlu olmalı. MassTransit 9 ve FluentAssertions 8 ticari lisanslı olduğu için kullanılmaz.
+| Dağıtım | Docker Compose; kind + Terraform + Helm | 011, 013 |
+| Test | xUnit, Testcontainers, k6 | 020 |
+| Lisans | İki katmanlı politika | 021 |
 
 ## 10. 5. aşamaya devredilenler
 
-- Bu tasarım ile mevcut kod (`ARCHITECTURE.md`, 19 PR) karşılaştırılacak.
-- Her parça için "kalır / değişir / silinir" kararı verilecek.
-- Yeni yol haritası yazılacak.
-- 4.4 sırasında bulunan iki sorun bu tasarımda çözüldü ve karşılaştırmada kontrol edilecek:
-  - Kilit komutunun teslim süresi ile kiralamanın bekleme süresi ayrıldı (§6.2).
-  - Konum doğruluğu Filo'da saklanıyor (§6.2 adım 1).
+Karşılaştırma bu tasarım ile mevcut kod (`ARCHITECTURE.md`, 19 PR) arasında yapılır. Her parça için "kalır / değişir / silinir" kararı verilir, ardından yeni yol haritası yazılır. Ayrıca bakılacaklar:
+
+- **Telemetri tablosu:** Partition ve anahtar zaten doğru kurulmuş (`TelemetryIngestion` migration'ı). Ama anahtarda `vehicle_id` var; `device_id`'ye geçiş gerekiyor (§5).
+- **Bölge verisi:** Mevcut kod GBFS'i içe aktarıyor. Yeni tasarımda içe aktarma GeoJSON, GBFS yalnızca dışa yayın.
+- **Cihaz kaydı ve ACL:** Mevcut uygulama ADR-018 ile karşılaştırılacak.
+- **Kimlik:** Kendi JWT/refresh kodumuz ADR-009 ile değişiyor.
+- **Redis:** Mevcut Redis kullanımı ADR-008 ile kalkıyor.
+- **Tahsis:** Çift kiralama garantisi şu an Kiralama'da; ADR-006 ile Filo'ya taşınıyor.
+- **4.4'te bulunan iki sorun:** Komut ve bekleme sürelerinin ayrılması (ADR-016) ve konum doğruluğunun Filo'da saklanması.
+- **Taşıma kütüphanesi kararı** (ADR-005).
+- **CLAUDE.md ve ARCHITECTURE.md:** Şu kurallar yeni tasarımla çatışıyor ve güncellenmeli:
+  - Redis kuralları.
+  - "Durum değişikliği yalnızca olayla" ve "yayın yalnızca outbox ile" kuralları (ADR-006 ve ADR-015 istisnaları).
+  - Modül listesi.
+  - Lisans kuralı (ADR-021).
+  - Yetkinlik tablosu (ADR-009).
+  - Karar kayıtları: eski `K` numaraları ile yeni `ADR` numaraları tek bir kayıtta birleştirilmeli; tek doğruluk kaynağı `docs/design/` olur.
+
+  Bu güncelleme yapılana kadar her oturum eski kurallara göre çalışır.
+
+## 11. Açık riskler
+
+Doğrulanmadan koda kural olarak geçmeyecek maddeler. Her biri ilgili adım kodlanmadan önce kapanmalı.
+
+| # | Risk | Etkilediği | Kim doğrular | Ne zaman |
+|---|---|---|---|---|
+| R-01 | Yönetmelik madde numaralarının resmî konsolide metinle karşılaştırılması | 02 §1 | Proje sahibi (mevzuat.gov.tr) | İlk [TR] kuralı kodlanmadan önce |
+| R-02 | U-Net web servisinin biçimi | FR-RP-*, ADR-019 | İdare yayını | U-Net adaptörü yazılmadan önce; o zamana kadar sahte adaptör |
+| R-03 | Saklama süreleri (10 yıl, 2 yıl) ve KVKK periyodik imha | ADR-012 | Hukukçu | İmha işi yazılmadan önce |
+| R-04 | e-Arşiv fatura zorunluluğu ve KDV ayrıntısı | FR-PY-11 | Mali müşavir | Fatura adaptörü yazılmadan önce |
+| R-05 | Hazır IoT modüllerinin protokol ve cihazda bölge desteği | ADR-007, ADR-017 | Üretici belgeleri | Cihaz protokolü yayınlanmadan önce |
+| R-06 | İBB'nin araç sayısı şartı (1.000) hâlâ geçerli mi | 01 §2 | Proje sahibi | Bilgi amaçlı; tasarımı etkilemez |
+| R-07 | Kapasite varsayımları (araç başına yolculuk, raporlama sıklığı) | 02 §4 | Yük testi | Performans adımında |
+| R-08 | MassTransit 8'in bakım süresi | ADR-005 | Proje sahibi | 5. aşama |
