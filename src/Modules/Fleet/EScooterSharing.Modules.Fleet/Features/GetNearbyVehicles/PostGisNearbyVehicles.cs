@@ -7,8 +7,8 @@ using EScooterSharing.Modules.Fleet.Infrastructure.Geo;
 namespace EScooterSharing.Modules.Fleet.Features.GetNearbyVehicles;
 
 /// <summary>
-/// The same search as <see cref="FleetGeoIndex.SearchAsync"/>, answered by PostgreSQL. Used only when Redis is
-/// unreachable: slower, but always correct because it reads the source of truth.
+/// The nearby search, answered by PostgreSQL (ADR-008): it reads the source of truth, so there is no second copy
+/// that could lag behind.
 /// </summary>
 /// <remarks>
 /// PostGIS functions used here:

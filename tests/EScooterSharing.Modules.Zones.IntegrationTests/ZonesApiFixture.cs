@@ -5,7 +5,7 @@ using EScooterSharing.TestInfrastructure;
 namespace EScooterSharing.Modules.Zones.IntegrationTests;
 
 /// <summary>
-/// The real API host running in memory against real PostgreSQL/PostGIS, RabbitMQ and Redis containers. Starting it
+/// The real API host running in memory against real PostgreSQL/PostGIS, and RabbitMQ containers. Starting it
 /// applies the Zones migration, so the schema (geometry column, GiST index) is under test too.
 /// </summary>
 /// <remarks>The startup seed is off: Respawn empties the tables before each test, and the seed has its own test.</remarks>
@@ -38,7 +38,6 @@ public sealed class ZonesApiFixture : WebApplicationFactory<Program>, IAsyncLife
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Postgres", _infrastructure.PostgresConnectionString);
         builder.UseSetting("ConnectionStrings:RabbitMq", _infrastructure.RabbitMqConnectionString);
-        builder.UseSetting("ConnectionStrings:Redis", _infrastructure.RedisConnectionString);
         builder.UseSetting("Auth:Jwt:SigningKey", "integration-test-signing-key-0123456789abcdef");
         builder.UseSetting("Fleet:Seed:Enabled", "false");
         builder.UseSetting("Zones:Seed:Enabled", "false");

@@ -30,7 +30,7 @@ multiple operators/cities (single operator; the data model does not block extend
 ## Stack
 
 **In use:** .NET 10 · ASP.NET Core Minimal API · JWT + refresh tokens · PostgreSQL 17 + EF Core 10 ·
-RabbitMQ + MassTransit 8 · hand-written Outbox/Inbox · Redis GEO · PostGIS + NetTopologySuite · OpenTelemetry → Aspire Dashboard ·
+RabbitMQ + MassTransit 8 · hand-written Outbox/Inbox · PostGIS + NetTopologySuite · OpenTelemetry → Aspire Dashboard ·
 MQTT 5 device auth + per-device ACLs (Mosquitto 2.1 Dynamic Security + MQTTnet) ·
 xUnit + Shouldly + Testcontainers + Respawn + NetArchTest · Docker Compose · GitHub Actions.
 

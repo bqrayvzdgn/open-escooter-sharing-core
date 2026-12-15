@@ -23,7 +23,7 @@ For architecture details and coding conventions, see [docs/design/](docs/design/
    cp .env.example .env
    ```
 
-3. **Start the infrastructure** (PostgreSQL/PostGIS, Redis, RabbitMQ, Mosquitto):
+3. **Start the infrastructure** (PostgreSQL/PostGIS, RabbitMQ, Mosquitto):
    ```bash
    docker compose -f deploy/docker-compose.yml up -d
    ```

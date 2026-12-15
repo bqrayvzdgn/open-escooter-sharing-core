@@ -9,8 +9,8 @@ using EScooterSharing.Modules.Rentals.Contracts;
 namespace EScooterSharing.Modules.Fleet.IntegrationEventHandlers;
 
 /// <summary>
-/// Queue: <c>fleet.vehicle-reserved</c>. A rental holds the vehicle: MDS <c>reservation_start</c>, so it leaves the
-/// map (the resulting <c>VehicleStateChanged</c> takes it out of Redis).
+/// Queue: <c>fleet.vehicle-reserved</c>. A rental holds the vehicle: MDS <c>reservation_start</c>, so it is no longer
+/// listed by <c>GET /vehicles/nearby</c>.
 /// </summary>
 /// <remarks>
 /// If the vehicle is no longer available (it went into maintenance a moment after the rental was stored), the state

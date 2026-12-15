@@ -22,7 +22,6 @@
   <!-- Health checks (Apache-2.0) -->
   <ItemGroup>
     <PackageVersion Include="AspNetCore.HealthChecks.NpgSql" Version="9.0.0" />
-    <PackageVersion Include="AspNetCore.HealthChecks.Redis" Version="9.0.0" />
   </ItemGroup>
 
   <!-- OpenTelemetry (Apache-2.0) -->
@@ -42,11 +41,6 @@
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite" Version="10.0.4" />
     <!-- Design-time only (MIT): needed by `dotnet ef migrations add`; never flows to consumers (PrivateAssets=all). -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
-  </ItemGroup>
-
-  <!-- Redis client (MIT). Stays on 2.x: AspNetCore.HealthChecks.Redis 9.0.0 is built against 2.x. -->
-  <ItemGroup>
-    <PackageVersion Include="StackExchange.Redis" Version="3.5.0" />
   </ItemGroup>
 
   <!-- MQTT client (MIT, .NET Foundation). Used only by the Telemetry service; the monolith never talks MQTT. -->
@@ -77,7 +71,6 @@
     <PackageVersion Include="Testcontainers" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.RabbitMq" Version="4.17.0" />
-    <PackageVersion Include="Testcontainers.Redis" Version="4.17.0" />
     <PackageVersion Include="Respawn" Version="7.0.0" />
     <PackageVersion Include="Npgsql" Version="11.0.0" />
   </ItemGroup>

@@ -7,11 +7,10 @@ namespace EScooterSharing.Telemetry.Ingestion;
 
 /// <summary>
 /// Writes one batch: the history rows, each device's newest <c>(epoch, seq)</c> and the throttled
-/// <c>VehiclePositionChanged</c> events (Outbox), all in one transaction; then the Redis state.
+/// <c>VehiclePositionChanged</c> events (Outbox), all in one transaction.
 /// </summary>
 internal sealed partial class TelemetryBatchPersister(
     TelemetryDbContext db,
-    VehicleStateCache stateCache,
     IOptions<IngestionOptions> options,
     ILogger<TelemetryBatchPersister> logger)
 {
@@ -29,7 +28,6 @@ internal sealed partial class TelemetryBatchPersister(
         var devices = await db.Devices.Where(d => vehicleIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, cancellationToken);
 
         // Apply in device order so the throttle sees positions in the order the scooter produced them.
-        var latest = new Dictionary<Guid, IngestedTelemetry>();
         foreach (var message in batch.OrderBy(b => b.Payload.Epoch).ThenBy(b => b.Payload.Seq))
         {
             if (!devices.TryGetValue(message.VehicleId, out var device))
@@ -39,17 +37,12 @@ internal sealed partial class TelemetryBatchPersister(
                 continue;
             }
 
-            if (device.RecordTelemetry(ToReading(message), policy))
-            {
-                latest[message.VehicleId] = message;
-            }
+            device.RecordTelemetry(ToReading(message), policy);
         }
 
         // The interceptor turns the devices' DevicePositionReported events into Outbox rows within this transaction.
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-
-        await stateCache.WriteAsync(latest.Values);
     }
 
     private static TelemetryReading ToReading(IngestedTelemetry message)

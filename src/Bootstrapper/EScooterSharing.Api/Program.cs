@@ -13,12 +13,9 @@ builder.Services.AddEScooterSharingAuthentication();
 
 var postgres = builder.Configuration.GetConnectionString("Postgres")
     ?? throw new InvalidOperationException("Connection string 'Postgres' is missing.");
-var redis = builder.Configuration.GetConnectionString("Redis")
-    ?? throw new InvalidOperationException("Connection string 'Redis' is missing.");
 
 builder.Services.AddHealthChecks()
-    .AddNpgSql(postgres, name: "postgres")
-    .AddRedis(redis, name: "redis");
+    .AddNpgSql(postgres, name: "postgres");
 
 // RabbitMQ via MassTransit; modules pass their assemblies so their consumers are registered.
 builder.AddEScooterSharingMessaging(Modules.Assemblies);

@@ -1,11 +1,9 @@
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using EScooterSharing.BuildingBlocks.Contracts;
 using EScooterSharing.BuildingBlocks.Domain;
 using EScooterSharing.Modules.Fleet.Contracts;
 using EScooterSharing.Modules.Fleet.Domain;
 using EScooterSharing.Modules.Fleet.Infrastructure.Geo;
-using StackExchange.Redis;
 
 namespace EScooterSharing.Modules.Fleet.Features.GetNearbyVehicles;
 
@@ -22,12 +20,10 @@ internal sealed record NearbyVehicleResponse(
 
 internal sealed record NearbyVehiclesResponse(IReadOnlyList<NearbyVehicleResponse> Vehicles);
 
-/// <summary>Answers from Redis; if Redis is unreachable, answers the same question from PostGIS.</summary>
-internal sealed partial class GetNearbyVehiclesHandler(
-    FleetGeoIndex geoIndex,
+/// <summary>Answers from PostGIS, which reads the source of truth, so a state change shows up immediately (ADR-008).</summary>
+internal sealed class GetNearbyVehiclesHandler(
     PostGisNearbyVehicles postGis,
-    IOptions<FleetGeoOptions> options,
-    ILogger<GetNearbyVehiclesHandler> logger)
+    IOptions<FleetGeoOptions> options)
 {
     public async Task<Result<NearbyVehiclesResponse>> HandleAsync(GetNearbyVehiclesQuery query, CancellationToken cancellationToken)
     {
@@ -48,17 +44,7 @@ internal sealed partial class GetNearbyVehiclesHandler(
         var center = new GeoPoint(query.Lat, query.Lon);
         VehicleTypeId? typeId = query.VehicleTypeId is { } id ? new VehicleTypeId(id) : null;
 
-        IReadOnlyList<NearbyVehicle> vehicles;
-        try
-        {
-            vehicles = await geoIndex.SearchAsync(center, radiusM, typeId, settings.MaxResults, cancellationToken);
-        }
-        catch (Exception ex) when (ex is RedisException or RedisTimeoutException)
-        {
-            FleetTelemetry.NearbyFallbacks.Add(1);
-            LogFallback(logger, ex);
-            vehicles = await postGis.SearchAsync(center, radiusM, typeId, settings.MaxResults, cancellationToken);
-        }
+        var vehicles = await postGis.SearchAsync(center, radiusM, typeId, settings.MaxResults, cancellationToken);
 
         return new NearbyVehiclesResponse(vehicles.Select(v => new NearbyVehicleResponse(
             v.VehicleId.Value,
@@ -69,7 +55,4 @@ internal sealed partial class GetNearbyVehiclesHandler(
             (int)Math.Round(v.DistanceM, MidpointRounding.AwayFromZero),
             v.BatteryPct)).ToList());
     }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Redis is unavailable; nearby vehicles are served from PostGIS")]
-    private static partial void LogFallback(ILogger logger, Exception exception);
 }

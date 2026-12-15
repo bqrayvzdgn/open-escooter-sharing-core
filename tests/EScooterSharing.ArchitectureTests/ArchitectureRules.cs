@@ -94,7 +94,7 @@ internal static class ArchitectureRules
     /// <summary>Domain/Contracts building blocks stay persistence- and transport-free.</summary>
     public static IReadOnlyList<string> HasNoInfrastructureDependencies(Assembly assembly)
     {
-        string[] forbidden = ["Microsoft.EntityFrameworkCore", "Npgsql", "MassTransit", "Microsoft.AspNetCore", "StackExchange.Redis", "MQTTnet"];
+        string[] forbidden = ["Microsoft.EntityFrameworkCore", "Npgsql", "MassTransit", "Microsoft.AspNetCore", "MQTTnet"];
         return assembly.GetReferencedAssemblies()
             .Where(a => forbidden.Any(f => a.Name?.StartsWith(f, StringComparison.Ordinal) == true))
             .Select(a => $"{assembly.GetName().Name} references {a.Name}")

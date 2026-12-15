@@ -8,7 +8,6 @@ using Microsoft.Extensions.Hosting;
 using EScooterSharing.BuildingBlocks.Infrastructure.Api;
 using EScooterSharing.BuildingBlocks.Infrastructure.Messaging;
 using EScooterSharing.BuildingBlocks.Infrastructure.Persistence;
-using EScooterSharing.BuildingBlocks.Infrastructure.Redis;
 using EScooterSharing.Modules.Fleet.Contracts;
 using EScooterSharing.Modules.Fleet.Features.GetNearbyVehicles;
 using EScooterSharing.Modules.Fleet.Infrastructure;
@@ -47,11 +46,9 @@ public static class FleetModule
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        // Hosted services start in registration order: migrations, the seed, the Redis map rebuild, then the
-        // Outbox processor.
+        // Hosted services start in registration order: migrations, the seed, then the Outbox processor.
         services.AddModuleMigrations<FleetDbContext>();
         services.AddHostedService<FleetSeedService>();
-        services.AddHostedService<GeoIndexRebuildService>();
         services.AddModuleDbContext<FleetDbContext>(postgres, npgsql => npgsql.UseNetTopologySuite());
         services.AddDomainEventMapper<VehicleRegisteredMapper>();
         services.AddDomainEventMapper<VehicleStateChangedMapper>();
@@ -60,9 +57,6 @@ public static class FleetModule
         services.AddScoped<FleetSeeder>();
         services.AddScoped<IFleetModuleApi, FleetModuleApi>();
 
-        services.AddEScooterSharingRedis(builder.Configuration);
-        services.AddSingleton<FleetGeoIndex>();
-        services.AddScoped<VehicleGeoProjection>();
         services.AddScoped<PostGisNearbyVehicles>();
         services.AddScoped<GetNearbyVehiclesHandler>();
 

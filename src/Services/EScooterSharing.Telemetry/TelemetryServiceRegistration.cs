@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using EScooterSharing.BuildingBlocks.Infrastructure.Messaging;
 using EScooterSharing.BuildingBlocks.Infrastructure.Persistence;
-using EScooterSharing.BuildingBlocks.Infrastructure.Redis;
 using EScooterSharing.Telemetry.Commands;
 using EScooterSharing.Telemetry.Ingestion;
 using EScooterSharing.Telemetry.Infrastructure;
@@ -20,8 +19,6 @@ internal static class TelemetryServiceRegistration
 
         var postgres = builder.Configuration.GetConnectionString(PostgresConnectionStringName)
             ?? throw new InvalidOperationException($"Connection string '{PostgresConnectionStringName}' is missing.");
-        var redis = builder.Configuration.GetConnectionString(RedisExtensions.ConnectionStringName)
-            ?? throw new InvalidOperationException($"Connection string '{RedisExtensions.ConnectionStringName}' is missing.");
 
         var services = builder.Services;
         services.AddOptions<MqttOptions>()
@@ -52,18 +49,16 @@ internal static class TelemetryServiceRegistration
         // Before the ingestion services: today's partition must exist when the first rows arrive.
         services.AddSingleton<TelemetryPartitionMaintenance>();
         services.AddHostedService(sp => sp.GetRequiredService<TelemetryPartitionMaintenance>());
-        services.AddEScooterSharingRedis(builder.Configuration);
 
         services.AddSingleton<DynamicSecurityClient>();
         services.AddSingleton<BrokerAccessManager>();
         services.AddSingleton<BrokerBootstrapState>();
         services.AddHostedService<BrokerBootstrapService>();
 
-        // Ingestion (2.3): MQTT subscriber → bounded queue → batch writer (PostgreSQL + Outbox, then Redis).
+        // Ingestion (2.3): MQTT subscriber → bounded queue → batch writer (PostgreSQL + Outbox).
         services.AddSingleton<IngestionQueue>();
         services.AddSingleton<IngestionState>();
         services.AddScoped<TelemetryBatchPersister>();
-        services.AddSingleton<VehicleStateCache>();
         services.AddHostedService<TelemetryBatchWriter>();
         services.AddHostedService<TelemetryIngestionService>();
 
@@ -75,7 +70,6 @@ internal static class TelemetryServiceRegistration
 
         services.AddHealthChecks()
             .AddNpgSql(postgres, name: "postgres")
-            .AddRedis(redis, name: "redis")
             .AddCheck<BrokerAccessHealthCheck>("broker-access")
             .AddCheck<IngestionHealthCheck>("mqtt-ingestion");
 
