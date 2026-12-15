@@ -1,7 +1,7 @@
 # 05 — Mevcut kodla karşılaştırma ve yeni yol haritası
 
 **Aşama:** 5/5 (Vizyon → Gereksinimler → Alan modelleme → Sistem tasarımı → **Mevcut kodla karşılaştırma**)
-**Durum:** Taslak, proje sahibinin onayını bekliyor
+**Durum:** Onaylandı (2026-12-15)
 **Tarih:** 2026-12-15
 **Girdi:** [01](01-vision.md)–[04](04-system-design.md), mevcut kod (`dev` dalı, `eea16e0`: 19 birleşmiş PR, ~12.700 satır, 325 test)
 
