@@ -304,6 +304,7 @@ sequenceDiagram
     2. MassTransit 8'in topluluk fork'u (OpenTransit).
     3. `RabbitMQ.Client` üzerinde ince bir kendi katmanımız.
   - Outbox/inbox bizde olduğu için kütüphane değişimi taşıma katmanıyla sınırlıdır.
+  - **Durum (A1):** Karar hâlâ açık (R-08). A3'ün başında verilir, çünkü A3 taşıma katmanına dokunuyor. O zamana kadar kod ve CLAUDE.md MassTransit 8.x'te kalır.
 - **Elenen:**
   - *Kafka:* Olay geçmişini yeniden oynatma ihtiyacı yok, ölçek küçük; işletmesi ağır.
   - *Yalnızca süreç içi olaylar:* Cihaz geçidi ayrı bir süreç; ayrıca kalıcılık gerekiyor.
@@ -480,7 +481,8 @@ sequenceDiagram
 - **Karar:**
   - İlk sürümde cihaz başına kullanıcı adı + rastgele parola, TLS üzerinden. Parolayı cihaz geçidi üretir ve yalnızca bir kez gösterir; saklanan değer özetlenmiştir.
   - ACL kuralı: cihaz yalnızca kendi konularına yazar.
-  - Kimlik bilgisinin Mosquitto'ya nasıl yükleneceği 5. aşamada mevcut koda bakılarak seçilir. Seçenekler: parola dosyası + yeniden yükleme ya da dinamik güvenlik eklentisi.
+  - **Seçildi (5. aşama, A1):** Kimlik bilgisi Mosquitto'nun **dinamik güvenlik eklentisiyle** yüklenir; broker yeniden başlatılmaz. Mevcut kod bunu zaten yapıyor (`DynamicSecurityClient`).
+  - **Geçiş notu:** Mevcut kod parolayı `HMAC(ProvisioningSecret, vehicleId)` ile türetiyor. Bu, tek sırrın sızması hâlinde tüm cihazların parolasını açar ve tek cihazın parolası yenilenemez. Kod B1'de (cihaz kimliği ve araç eşlemesi) bu karara, yani cihaz başına rastgele parolaya, getirilir.
   - İptal: cihaz değişince ya da hizmetten çıkınca kimlik bilgisi silinir ve oturum kapatılır.
 - **Elenen (şimdilik):** *İstemci sertifikası (mTLS):* Daha güçlü, ama bir sertifika otoritesi, yenileme ve iptal listesi gerektirir. Sonraki bir ADR'nin konusudur.
 - **Bedel:** Parola tabanlı kimlik, cihazdan sızarsa yenilenmesi gerekir.
