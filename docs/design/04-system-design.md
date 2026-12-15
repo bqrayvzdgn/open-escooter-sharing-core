@@ -1,7 +1,7 @@
 # 04 — Sistem tasarımı
 
 **Aşama:** 4/5 (Vizyon → Gereksinimler → Alan modelleme → **Sistem tasarımı** → Mevcut kodla karşılaştırma)
-**Durum:** İnceleme bulgularıyla son hâline getirildi (2026-12-15, [review-01-04.md](review-01-04.md)); proje sahibinin onayını bekliyor
+**Durum:** Onaylandı (2026-12-15); inceleme bulguları işlendi ([review-01-04.md](review-01-04.md))
 **Girdi:** [01-vision.md](01-vision.md), [02-requirements.md](02-requirements.md), [03-domain.md](03-domain.md)
 
 Bu aşama 03'teki alan modelini çalışan bir sisteme çevirir: hangi parçalar ayrı çalışır, nasıl konuşurlar, veri nerede durur, hangi teknoloji neden seçildi. Her önemli seçim bir **ADR** (Architecture Decision Record) olarak yazıldı (§7). Her ADR dört parçadan oluşur: bağlam, karar, elenen alternatifler, bedel.
