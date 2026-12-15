@@ -40,7 +40,7 @@
     <!-- PostGIS geometry columns via NetTopologySuite (PostgreSQL license / BSD-3-Clause); same version as the provider. -->
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite" Version="10.0.4" />
     <!-- Design-time only (MIT): needed by `dotnet ef migrations add`; never flows to consumers (PrivateAssets=all). -->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
   </ItemGroup>
 
   <!-- MQTT client (MIT, .NET Foundation). Used only by the Telemetry service; the monolith never talks MQTT. -->
