@@ -1,10 +1,31 @@
 # Open E-Scooter Sharing Core — Mimari Doküman
 
 > Elektrikli scooter paylaşımı için açık kaynak bir **çekirdek (e-scooter sharing core)**: her paylaşım operatörünün ihtiyaç duyduğu backend domain'i (araç, bölge, kiralama, ödeme, cihaz telemetrisi). Modüler monolit + ayrı bir telemetri servisi + scooter simülatörü. Uygulamalar ve gerçek sağlayıcılar bu çekirdeğin etrafına takılır (bkz. [Karar K30](#19-kararlar-ve-ödünleşimler)).
-> Bu doküman projenin **tek doğruluk kaynağıdır**: bir karar değişirse önce burası güncellenir, sonra kod.
+> **TARİHÇE (2026-12-15, A1):** Bu doküman artık tasarımın doğruluk kaynağı **değildir**. Kaynak [`docs/design/`](docs/design/01-vision.md) (01 → 05; kararlar 04 §7'de ADR olarak). Burada yazılanlar, Faz A ve B adımları bitene kadar **kodun bugünkü hâlinin** açıklamasıdır. Çatışmada `docs/design/` kazanır. İçerik silinmedi; K kararları tarih olarak kalır.
+> Yol haritası: [05 §4](docs/design/05-reconciliation.md#4-yeni-yol-haritası). Yetkinlik tablosu: [docs/design/competency.md](docs/design/competency.md).
 
-**Durum:** Onaylandı. Şu anki hedef: M1 (Temel sürüm)
+**Durum:** Tarihçe. Şu anki hedef: Faz A (A1–A5), ardından M1 = B1–B10 ([05 §4](docs/design/05-reconciliation.md#4-yeni-yol-haritası)).
 **Kök namespace:** `EScooterSharing` (K30; eski adı `ScooterShare`)
+
+### K → ADR eşlemesi (A1)
+
+| K | Konu | Yeni tasarımda |
+|---|---|---|
+| K1, K2, K10, K11, K13, K22–K25, K27, K28, K30–K33 | .NET 10, modüler monolit, kod dili, migration, Telemetry olay kopyaları, komut geçidi, GPS toleransı, provizyon, branch, bağlantı havuzu, kilit açma | Geçerli (ADR-001/002/003/004/015 ile uyumlu) |
+| K3, K4 | Olaylar RabbitMQ'dan, kendi outbox/inbox | Geçerli; ADR-005, ADR-015 (konum olayları outbox'sız istisnası) |
+| K5 | Kiralama orkestrasyonu aggregate'te | Geçerli |
+| K6 | Çift kiralama kısıtı `rentals`'ta | **Değişti → ADR-006**: tahsis Filo'da (B4, B5) |
+| K7 | MassTransit 8.x | Açık → ADR-005, R-08; karar A3'ün başında |
+| K8, K9 | MediatR/AutoMapper yok, QoS 1 | Geçerli (ADR-021, ADR-004) |
+| K12, K14 | Kendi JWT ve refresh rotasyonu | **Değişti → ADR-009**: Keycloak (A5) |
+| K15 | Başlangıç bölge kontrolü senkron | Geçerli |
+| K16 | Araç kaydı yalnızca seed | Değişecek: FR-FL-01 + roller (A5'ten sonra) |
+| K17 | MDS durum makinesi | **Değişti → 03 §3.1**: türetilmiş durum (B4) |
+| K18, K19 | Yetkinlik genişlemesi, kümede izleme | Geçerli; tablo `competency.md`'de |
+| K20 | Redis GEO okuma modeli | **Değişti → ADR-008**: Redis yok (A2) |
+| K21 | Dynamic Security + türetilmiş cihaz şifresi | Dynamic Security → ADR-018'de seçildi; şifre türetme **B1'de rastgele parolaya** geçer |
+| K26 | GBFS bölge içe aktarma | **Değişecek**: içe aktarma GeoJSON (C1) |
+| K29 | Başlangıçta Fleet'ten senkron okuma | **Değişti → ADR-006** (B5) |
 
 ---
 
@@ -43,16 +64,7 @@
 
 ### Yetkinlik hedefleri
 
-Bu tablo projenin ikinci pusulasıdır: bir adım, tablodaki en az bir satırı ilerletmelidir. Bir satır ancak **kod + test + bu dokümanda bir açıklama** varsa "kanıtlandı" sayılır. Durum sütunu her adım birleştiğinde güncellenir.
-
-| Alan | Projede nasıl kanıtlanır | Adımlar | Kanıt (test / dosya) | Durum |
-|---|---|---|---|---|
-| **Test** — xUnit, entegrasyon testi, Testcontainers | Birim testleri saf domain üzerinde; entegrasyon testleri gerçek PostgreSQL/RabbitMQ/Redis/Mosquitto konteynerleriyle; Respawn, `FakeTimeProvider`, kasıtlı ihlal testleri; CI'da kapsama raporu | 0.4, 0.5, 0.6, 1.4, 2.1, 2.2, 2.3, her adım, 6.5 | `OutboxInboxTests`, `FleetSeedTests`, `RuleSelfTests`, `NearbyVehiclesTests` (gerçek Redis konteyneri), `MqttAclTests` (gerçek Mosquitto konteyneri, repodaki `mosquitto.conf` ile), `SimulatorMessagesTests` (retained status, LWT, `FakeTimeProvider` ile periyodik rapor), `TelemetryIngestionTests` (dört gerçek konteyner birlikte: Mosquitto → PostgreSQL + Redis + RabbitMQ; kalıcı oturumdan yeniden teslim), `UnlockTimeoutTests` (sweeper'a "şimdi" parametreyle verilir, bekleme yok — K33) | Kısmen |
-| **Mesajlaşma** — Outbox/Inbox, idempotency, yarış durumları | Kendi Outbox/Inbox'ımız (K4); `Idempotency-Key`; çift kiralama yarışı (K6); tekrar/sırasız MQTT; çok replikada `SKIP LOCKED` | 0.5, 2.4, 2.7, 4.1, 4.2, 4.3, 7.5 | `OutboxInboxTests`, `PaymentAuthorizationTests` (aynı `RentalRequested` iki kez / farklı EventId ile → tek provizyon, sağlayıcıya idempotency anahtarı; eşzamanlı bırakmalarda `xmin` + anahtar → tek serbest bırakma), `DeviceCommandGatewayTests` (aynı komut iki kez gelir → bir kez teslim; kayıp ack → yeniden gönderme, cihazda tek çalışma; cevapsız komut → `DeviceCommandExpired`; `FOR UPDATE SKIP LOCKED` dispatcher), `DoubleRentalRaceTests` (50 paralel istek → tek kazanan, kısmi unique indeks + `23505` ayrıştırma; aynı `Idempotency-Key` ile 10 paralel istek → tek kiralama), `PaymentAnswerConsumerTests` (provizyon cevabı iki kez / yeni EventId ile / iptalden sonra → tek kilit açma komutu), `UnlockTimeoutTests` (20 kiralamada ack ile 3 sweeper yarışı → her kiralamaya tek sonuç; geç ack iki kez → tek telafi `lock`), `MqttDuplicateAndOrderingTests` | Kısmen |
-| **Güvenlik** — JWT ve refresh token | JWT + refresh token rotasyonu ve yeniden kullanım tespiti (K12, K14); rol tabanlı yetki (sürücü/operatör), rate limiting; MQTT ACL; Kubernetes Secret | 1.1, 2.1, 5.3, 7.2 | Identity entegrasyon testleri, `MqttAclTests` (cihaz başka cihazın topic'ine yazınca `NotAuthorized`), `AuthorizationTests` | Kısmen |
-| **Veritabanı ve izleme** — performans, PostGIS, OpenTelemetry, yük testi | PostGIS bölge sorguları + GiST indeksi; partition'lı telemetri tablosu; `EXPLAIN ANALYZE` ile sorgu analizi; OTel trace/metrik (HTTP→RabbitMQ→MQTT); k6 yük testi ve önce/sonra ölçümleri; kümede Prometheus/Grafana/Loki/Tempo ile kalıcı izleme, dashboard ve alarmlar | 0.3, 1.4, 2.3, 3.1, 3.2, 5.2, 6.4, 7.6 | `NearbyVehiclesTests.GetNearby_WhenRedisIsUnreachable_FallsBackToPostGis` (PostGIS sorgusu + GiST indeksi), `ZoneEvaluationTests` (`geography` ile metre cinsinden tolerans çemberi `ST_Buffer`, `ST_Intersects`/`ST_Covers`/`ST_Intersection`; sınır ve çakışma durumları), `ZoneImportTests` (GBFS bölgeleri `geometry(MultiPolygon,4326)`'e; `ST_Covers` ile boylam/enlem sırası kontrolü; `EXPLAIN` planında GiST indeksi `ix_zones_geom`), `TelemetryIngestionTests` (günlük partition'lı `telemetry_points`, satırın gün partition'ına düştüğü `tableoid` ile doğrulanır; `telemetry.*` metrikleri), `docs/performance.md`, k6 betikleri, `deploy/observability/` (dashboard + alarm kuralları) | Kısmen |
-| **Mimari** — DDD | Modül = bounded context; aggregate, değer nesnesi, strongly-typed ID, domain event, durum makinesi aggregate içinde; `Result` ile iş kuralı | 0.4, 1.2, 1.3, 4.2–4.4 | `Vehicle`, `Rental`, `VehicleStateMachineTests` | Kısmen |
-| **Altyapı** — Docker, CI/CD, Terraform, Kubernetes | Docker Compose ile yerel ortam; GitHub Actions CI; üretim imajları + imaj taraması; Helm chart; Terraform ile küme ve altyapı; CI'dan Kubernetes'e otomatik dağıtım | 0.2, 0.6, Faz 7 | `deploy/`, `.github/workflows/`, `infra/terraform/`, `deploy/helm/` | Kısmen |
+Tablo `docs/design/competency.md` dosyasına taşındı (A1). Kural aynı: bir alan ancak kod + test + doküman varsa "kanıtlandı" sayılır.
 
 ### Kapsam dışı
 - Admin paneli, mobil uygulama (yalnızca HTTP API + OpenAPI).
@@ -162,6 +174,8 @@ Telemetri servisi kendi veritabanını (`telemetry`) kullanır. Aynı PostgreSQL
 
 ## 4. Modül sınırları
 
+> **Değişti:** Modül listesi ve sınırlar için [03 §4](docs/design/03-domain.md). Identity → Hesap + Keycloak (ADR-009), Filo tahsisi üstlenir (ADR-006); Saha, Vaka, Veri paylaşımı yeni.
+
 ### Genel kurallar
 1. Her modülün **kendi PostgreSQL şeması** ve **kendi `DbContext`'i** vardır. Şemalar arası foreign key yoktur; başka modülün varlığına sadece ID ile referans verilir.
 2. Bir modül diğer modüllerin yalnızca **`.Contracts`** projesine referans verebilir. Contracts projesinde iki şey vardır:
@@ -189,6 +203,8 @@ Bir scooter'ın **kimde olduğu** sorusunun tek sahibi `Rentals`'tır. Kural `Re
 ---
 
 ## 5. Araç durumları (MDS)
+
+> **Değişti:** Durum artık bileşenlerden türetilir, MDS bir görünümdür ([03 §3.1](docs/design/03-domain.md), B4).
 
 MDS (Mobility Data Specification), şehirlerin paylaşımlı mobilite operatörlerinden veri almak için kullandığı açık standarttır. MDS 2.0'ın araç durumlarından ve olay tiplerinden (event types) bir alt küme kullanıyoruz. Durum `Fleet` modülünde bir durum makinesi olarak modellenir; her geçiş bir **olay tipiyle** birlikte kaydedilir (`vehicle_state_history`).
 
@@ -274,6 +290,8 @@ Ayrıca yol haritasının sonunda `GET /gbfs/v3/geofencing_zones.json` ve `GET /
 ---
 
 ## 7. Modüller arası eventler ve public arayüzler
+
+> **Değişti:** Olay listesi için [03 §6](docs/design/03-domain.md). İstisnalar: ADR-006 (tahsis, aynı transaction), ADR-015 (konum olayları outbox'sız).
 
 ### 7.1 Integration eventler
 
@@ -734,6 +752,8 @@ Payload tipleri `Telemetry.Contracts/Mqtt/Payloads` içindedir (simülatör ve T
 
 ## 12. Redis kullanımı
 
+> **Kalkıyor:** ADR-008, Redis yok. Kod A2'de temizlenir; bu bölüm o zamana kadar bugünkü hâli anlatır.
+
 Redis'teki her veri **türetilmiş** veridir ve PostgreSQL'den yeniden kurulabilir. Redis kaybolursa sistem yavaşlar ama veri kaybetmez.
 
 | Anahtar | Tip | Sahibi | Amaç |
@@ -954,6 +974,8 @@ EScooterSharing/
 ---
 
 ## 18. Yol haritası
+
+> **Değişti:** Geçerli yol haritası [05 §4](docs/design/05-reconciliation.md#4-yeni-yol-haritası). Bu bölüm eski adım numaralarının tarihçesidir (eşleme: 05 §4 "Eski adımların karşılığı").
 
 Her adım **tek bir PR** boyutundadır, kendi testleriyle gelir ve "bitti" kriteri vardır. Bir adım bitmeden diğerine geçilmez.
 
