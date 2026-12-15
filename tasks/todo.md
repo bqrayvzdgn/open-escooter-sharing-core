@@ -1,6 +1,6 @@
 # A1 — CLAUDE.md ve ARCHITECTURE.md'yi yeni tasarıma bağla (plan)
 
-**Durum:** Onay bekliyor. Onaydan önce CLAUDE.md ve ARCHITECTURE.md'ye dokunulmaz.
+**Durum:** Onaylandı (S1–S3 önerileriyle), uygulandı. CLAUDE.md ve ARCHITECTURE.md güncellendi.
 **Kaynak:** [05 §3](../docs/design/05-reconciliation.md#3-kurallar-ve-dokümanlar), [05 §4 A1](../docs/design/05-reconciliation.md#faz-a--zemin-iş-modüllerinden-önce), [04 §10](../docs/design/04-system-design.md#10-5-aşamaya-devredilenler)
 **Bitti kriteri (05):** Çatışan kural kalmaz; ARCHITECTURE.md başında yönlendirme notu var; ADR-018 güncel.
 **Kapsam sınırı:** Yalnızca doküman. Kod, compose, paket değişmez. Redis'in koddan kalkması A2, Keycloak A5'tir. Bu yüzden CLAUDE.md'deki bazı kurallar "hedef + bugünkü durum" diye yazılır (ör. "Redis yok (ADR-008); kod A2'de temizlenir").
