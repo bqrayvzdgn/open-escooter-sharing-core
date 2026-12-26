@@ -151,6 +151,25 @@ services:
       telemetry: { condition: service_started }
       mosquitto: { condition: service_healthy }
 
+  # Development tool: drive a ride from a web page (http://localhost:8090) and watch the events and MQTT messages
+  # behind it. It holds the broker's admin password, so it listens on this machine only and never ships.
+  flow-viewer:
+    build:
+      context: ..
+      dockerfile: src/Tools/EScooterSharing.FlowViewer/Dockerfile
+    profiles: ["demo"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__RabbitMq: amqp://${RABBITMQ_USER:-escootersharing}:${RABBITMQ_PASSWORD:-escootersharing}@rabbitmq:5672
+      FlowViewer__ApiBaseUrl: http://api:8080/
+      FlowViewer__MqttHost: mosquitto
+      FlowViewer__MqttAdminPassword: ${MQTT_ADMIN_PASSWORD:-dev-only-mqtt-admin-password}
+    ports: ["127.0.0.1:8090:8080"]
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      mosquitto: { condition: service_healthy }
+      api: { condition: service_started }
+
 volumes:
   pgdata:
   mosqdata:

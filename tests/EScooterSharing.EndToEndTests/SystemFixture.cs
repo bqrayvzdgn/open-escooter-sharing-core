@@ -1,10 +1,13 @@
 extern alias api;
 extern alias simulator;
+extern alias viewer;
 
 using System.Globalization;
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using simulator::EScooterSharing.Simulator.Devices;
@@ -30,6 +33,7 @@ public sealed class SystemFixture : IAsyncLifetime
     private readonly MosquittoContainer _mosquitto = new();
     private TelemetryHost? _telemetry;
     private ApiHost? _api;
+    private FlowViewerHost? _viewer;
 
     public HttpClient CreateApiClient() => _api!.CreateClient();
 
@@ -71,6 +75,23 @@ public sealed class SystemFixture : IAsyncLifetime
         _ = _api.Services;
     }
 
+    /// <summary>Starts the flow viewer next to the system; its <c>/api</c> calls go to the in-memory API.</summary>
+    public HttpClient CreateFlowViewerClient()
+    {
+        _viewer ??= new FlowViewerHost(
+            Settings(_infrastructure.PostgresConnectionString, new()
+            {
+                ["FlowViewer:ApiBaseUrl"] = "http://api/",
+                ["FlowViewer:MqttHost"] = _mosquitto.Host,
+                ["FlowViewer:MqttPort"] = _mosquitto.Port.ToString(CultureInfo.InvariantCulture),
+                ["FlowViewer:MqttAdminUsername"] = MosquittoContainer.AdminUsername,
+                ["FlowViewer:MqttAdminPassword"] = MosquittoContainer.AdminPassword,
+                ["FlowViewer:ReconnectDelay"] = "00:00:00.500",
+            }),
+            () => _api!.Server.CreateHandler());
+        return _viewer.CreateClient();
+    }
+
     /// <summary>Waits until Telemetry has registered the seeded vehicle at the broker, then switches its scooter on.</summary>
     public async Task<ScooterDevice> StartScooterAsync(CancellationToken cancellationToken)
     {
@@ -101,6 +122,11 @@ public sealed class SystemFixture : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
+        if (_viewer is not null)
+        {
+            await _viewer.DisposeAsync();
+        }
+
         if (_api is not null)
         {
             await _api.DisposeAsync();
@@ -149,6 +175,17 @@ public sealed class SystemFixture : IAsyncLifetime
     private sealed class TelemetryHost(Dictionary<string, string> settings) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder) => Apply(builder, settings);
+    }
+
+    private sealed class FlowViewerHost(Dictionary<string, string> settings, Func<HttpMessageHandler> api)
+        : WebApplicationFactory<viewer::Program>
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            Apply(builder, settings);
+            builder.ConfigureTestServices(services =>
+                services.AddHttpClient("ApiForwarder").ConfigurePrimaryHttpMessageHandler(api));
+        }
     }
 
     private static void Apply(IWebHostBuilder builder, Dictionary<string, string> settings)
