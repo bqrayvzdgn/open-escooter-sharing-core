@@ -167,18 +167,19 @@ Her adım **tek PR**. Her adımın başında, dokunduğu kodun uçtan uca incele
 
 **Hedef:** Sürücü kayıt olur, aracı bulur, kiralar, yolculuğu bitirir ve ücret sahte ödeme sağlayıcısından tahsil edilir. MVP simülatörle çalışan bir gösterimdir, yasal olarak işletilemez.
 
-**Kesinleşen ortak çekirdek:**
+**Kapsam: 7 adım** (proje sahibi seçti, 2026-12-26). Yapım sırası 8 → 3 → 10 → 11 → 16 → 17 → 20.
 
 | Sıra | İş | MVP'deki hâli |
 |---|---|---|
 | 8 | Konum olayı | Sıra numarası `(epoch, seq)` eklenir, Filo kilit durumunu ve doğruluğu saklar. Yayın bugünkü gibi outbox'tan |
+| 3 | Modüller arası paylaşılan transaction | Tam |
+| 10 | Filo: araç tahsisi ve türetilmiş durum | Tam. Düşük bataryalı araç kiralanamaz |
+| 11 | Kiralama başlatmayı tahsise taşıma | Tam |
 | 16 | Yolculuk bitirme | Mevcut bölgelerle park kontrolü, süre ve tahmini ücret, eski konumda bitişi kabul edip işaretleme, hareket hâlinde kilit reddi. Anlık konum isteme, saha görevi, vaka, güzergâh özeti ve en yakın alan yok |
 | 17 | Tahsilat | Vergi, yuvarlama, tek tahsilat (zaman aşımında durum sorgusu), borçlu sürücüyü engelleme. Fatura, ek provizyon, iade ve yöntem silme yok |
 | 20 | Simülatör ve uçtan uca test | Tek senaryo: bir yolculuk |
 
-**Karar bekliyor** (proje sahibi henüz seçmedi):
-- Araç tahsisinin Filo'ya taşınması (3, 10, 11) MVP'ye girer mi? Öneri: girer, çünkü bitirme kodu iki kez yazılmaz.
-- Keycloak, sözleşme, yaş ve telefon (4, 5, 6, 19) MVP'ye girer mi? Öneri: girmez. Gerçek kullanıcıdan önce zorunludur.
+Keycloak, sözleşme, yaş ve telefon (4, 5, 6, 19) MVP dışındadır; gerçek kullanıcıdan önce zorunludur.
 
 **MVP'yi etkilemeyen açık konular:** taşıma kütüphanesi (ADR-005), Elasticsearch ve S3, canlı demo haritası, dağıtım hedefi, cihazda mTLS.
 
