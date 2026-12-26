@@ -175,6 +175,7 @@ Her adım **tek PR**. Her adımın başında, dokunduğu kodun uçtan uca incele
 
 | # | Adım | Bitti kriteri |
 |---|---|---|
+| B0 | İzleme (ADR-025): Compose'a OTel Collector, Prometheus, Tempo ve Grafana; bir pano kod olarak repoda | Bir kilit açma isteğinin izi (HTTP → olay → MQTT → onay) ve metrikleri Grafana'da görünür |
 | B1 | Cihaz kimliği ve araç eşlemesi; telemetri anahtarı `device_id` | Test: cihaz değişince eski ve yeni cihazın sıra numaraları karışmaz |
 | B2 | Konum olayı: kilit durumu + sürüm; outbox'sız yayın, Fleet'te sürüm karşılaştırma | `MqttDuplicateAndOrderingTests` (konum kısmı): eski sürüm Fleet'i geri almaz |
 | B3 | Bağlantı takibi (LWT + yaşam sinyali) ve yeniden bağlanmada bekleyen komutların gönderimi | `CommsLostTests` (durum kısmı): kopma → olay; geri gelme → bekleyen kilit komutu teslim |
@@ -187,6 +188,16 @@ Her adım **tek PR**. Her adımın başında, dokunduğu kodun uçtan uca incele
 | B10 | Simülatör senaryo sürücüsü + "bir yolculuk, bir görev" uçtan uca testi | `EndToEndTests` (M1) yeşil |
 
 **M1 sonrası duraklama:** Proje sahibi M1 kodunu baştan sona anlayana kadar M2'ye geçilmez.
+
+### M1'den sonra — Öğrenme teknolojileri (ADR-025)
+
+M1 duraklamasının ardından, Faz C'den önce.
+
+| # | Adım |
+|---|---|
+| T1 | SignalR: haritada canlı araç konumları |
+| T2 | API gateway (YARP ya da Nginx; adımın başında seçilir): tek giriş, yük dengeleme |
+| T3 | k6 ile ilk yük ölçümü (ayrıntılı analiz D4'te) |
 
 ### Faz C — M2: Yasal yetenekler ve sağlamlaştırma
 
@@ -215,6 +226,17 @@ Her adım **tek PR**. Her adımın başında, dokunduğu kodun uçtan uca incele
 ### Faz E — M3: Dağıtım
 
 Eski Faz 7 aynen geçerli: üretim imajları, Helm, Terraform + kind, CD, çok kopya + HPA, izleme. ADR-013'teki yedekten geri yükleme betiği buna eklenir.
+
+### Faz F — En son (ADR-025)
+
+Kubernetes Faz E'dedir. Yük, simülatörle üretilir.
+
+| # | Adım |
+|---|---|
+| F1 | TimescaleDB: konum geçmişi |
+| F2 | Kafka: telemetri akışı |
+
+Elasticsearch ve S3 uyumlu dosya deposu yol haritasında adım değildir; ihtiyaç doğarsa eklenir.
 
 ### Eski adımların karşılığı
 

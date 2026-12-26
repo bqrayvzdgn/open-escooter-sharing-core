@@ -37,7 +37,7 @@ xUnit + Shouldly + Testcontainers + Respawn + NetArchTest · Docker Compose · G
 **Planned:** PostGIS zone queries · MQTT telemetry ingestion and device commands · GBFS v3 ·
 role-based authorization + rate limiting · k6 load tests · test coverage · Kubernetes (kind) + Helm ·
 Terraform · Trivy image scanning · continuous deployment ·
-in-cluster monitoring (OTel Collector, Prometheus, Grafana, Loki, Tempo) with dashboards and alerts.
+in-cluster monitoring (OTel Collector, Prometheus, Grafana, Loki, Tempo) with dashboards and alerts · SignalR · API gateway · TimescaleDB · Kafka (ADR-025).
 
 ## What this project demonstrates
 

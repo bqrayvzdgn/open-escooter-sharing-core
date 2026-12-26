@@ -14,7 +14,7 @@ Bu aşama 03'teki alan modelini çalışan bir sisteme çevirir: hangi parçalar
 
 | Etken | Kaynak | Tasarıma etkisi |
 |---|---|---|
-| Ölçek küçük: yoğun saatte ~81 cihaz mesajı/sn, ~360 eşzamanlı yolculuk; tasarım payı 10× | 02 §4 | Dağıtık veritabanı, mikroservis, Kafka gerekmiyor |
+| Ölçek küçük: yoğun saatte ~81 cihaz mesajı/sn, ~360 eşzamanlı yolculuk; tasarım payı 10× | 02 §4 | Dağıtık veritabanı, mikroservis, Kafka gerekmiyor (öğrenme için sonradan eklenecekler: ADR-025) |
 | Ekip küçük: 2 backend geliştirici | 01 §2 | Az sayıda dağıtım birimi; işletme yükü düşük |
 | Çift tahsis, çift tahsilat, kayıp iş olayı = 0 | NFR-CON-01 | Değişmezler veritabanı kısıtıyla ve tek transaction'la; iş olayları outbox ile; tüketiciler idempotent |
 | Kesintide iş verisi kaybı yok | NFR-AVL-02, FR-RP-02 | Kalıcı kuyruklar, yeniden deneme; komutların doğruluk kaynağı geçidin tablosu |
@@ -275,7 +275,7 @@ sequenceDiagram
   - U-Net kuyruğu Core veritabanında (ADR-019).
 - **Elenen:**
   - *Context başına ayrı veritabanı sunucusu:* Ölçek bunu istemiyor. Şema ayrımı ve şemalar arası FK yasağı aynı sınırı sağlıyor. Ayrıca ADR-006'nın tek transaction'ını imkânsız kılar.
-  - *Zaman serisi veritabanı (InfluxDB, TimescaleDB eklentisi):* Bu yük yerleşik partition ile karşılanıyor; yeni bir bileşen gerekmiyor.
+  - *Zaman serisi veritabanı (InfluxDB, TimescaleDB eklentisi):* Bu yük yerleşik partition ile karşılanıyor; yeni bir bileşen gerekmiyor (TimescaleDB öğrenme için en sona eklendi: ADR-025).
   - *Alım zamanına göre partition:* Gece yarısını geçen bir tekrar başka partition'a düşer ve yakalanmaz.
 - **Bedel:**
   - Telemetri veritabanı günde ~2,6 milyon satır büyür; partition silmeyle yönetilir.
@@ -310,7 +310,7 @@ sequenceDiagram
   - Outbox/inbox bizde olduğu için kütüphane değişimi taşıma katmanıyla sınırlıdır.
   - **Durum (A1):** Karar hâlâ açık (R-08). A3'ün başında verilir, çünkü A3 taşıma katmanına dokunuyor. O zamana kadar kod ve CLAUDE.md MassTransit 8.x'te kalır.
 - **Elenen:**
-  - *Kafka:* Olay geçmişini yeniden oynatma ihtiyacı yok, ölçek küçük; işletmesi ağır.
+  - *Kafka:* Olay geçmişini yeniden oynatma ihtiyacı yok, ölçek küçük; işletmesi ağır (öğrenme için yalnızca telemetri akışına, en sonda eklenecek: ADR-025).
   - *Yalnızca süreç içi olaylar:* Cihaz geçidi ayrı bir süreç; ayrıca kalıcılık gerekiyor.
   - *İş olayları için MQTT:* Cihaz protokolü ile iş olaylarını karıştırır.
 - **Bedel:** İşletilecek bir bileşen daha. Kütüphane kararı ertelendi.
@@ -566,6 +566,27 @@ sequenceDiagram
   Belirsiz sonuçta yeniden denemeden önce durum sorgulanır. Sahte sağlayıcı bu davranışları (gecikme, zaman aşımı, ret) ayarlanabilir biçimde taklit eder.
 - **Bedel:** Bu sözleşmeyi karşılamayan bir sağlayıcı desteklenmez.
 
+### ADR-025 — Öğrenme için eklenen teknolojiler ve sırası
+*(2026-12-26)*
+
+- **Bağlam:** Proje bir öğrenme projesidir; proje sahibi bir sistem tasarımında görülen teknolojileri burada kullanmak istiyor. 02 §4'teki ölçek bunların çoğunu gerektirmiyor.
+- **Karar:** Teknolojiler aşama aşama eklenir, hepsi birden değil. Her biri, çözdüğü sorun projede gösterilerek eklenir ve adımın başında kendi tasarım notunu alır.
+
+  | Ne zaman | Teknoloji | Projedeki işi | Adım |
+  |---|---|---|---|
+  | M1 ile birlikte | OpenTelemetry (kodda var) + Grafana | Bir kiralamanın tüm parçalardan geçişini görmek | B0 |
+  | M1'den sonra | SignalR | Haritada canlı araç konumları | T1 |
+  | M1'den sonra | API gateway (YARP ya da Nginx) | Tek giriş noktası, yük dengeleme | T2 |
+  | M1'den sonra | k6 | İlk yük ölçümü (ayrıntılı analiz D4'te) | T3 |
+  | En son | Kubernetes | Dağıtım (ADR-011) | Faz E |
+  | En son | TimescaleDB | Konum geçmişi | F1 |
+  | En son | Kafka | Telemetri akışı | F2 |
+  | İhtiyaç doğarsa | Elasticsearch, S3 uyumlu dosya deposu | Log ve kayıt arama; park fotoğrafları | Adım yok |
+
+- **Diğer kararlarla ilişki:** RabbitMQ iş olayları için kalır (ADR-005); Kafka yalnızca telemetri akışı içindir. F1 gelene kadar telemetri yerleşik partition kullanır (ADR-003). Lisanslar ADR-021'e göre her adımın başında kontrol edilir.
+- **Elenen:** *Hepsini aynı anda eklemek:* Hangisinin neyi çözdüğü anlaşılmaz. *Yalnızca ölçeğin gerektirdiğini kullanmak:* Öğrenme hedefini karşılamaz.
+- **Bedel:** Gereğinden fazla bileşen, daha ağır bir geliştirme ortamı ve daha uzun yol haritası.
+
 ## 8. Kalite senaryoları
 
 | Senaryo | Mekanizma | Gereksinim |
@@ -600,6 +621,8 @@ sequenceDiagram
 | Gözlemlenebilirlik | OpenTelemetry | 010 |
 | Dağıtım | Docker Compose; kind + Terraform + Helm | 011, 013 |
 | Test | xUnit, Testcontainers, k6 | 020 |
+| İzleme panosu, canlı veri, API girişi (planlı) | Grafana, SignalR, YARP ya da Nginx | 025 |
+| En son eklenecekler | TimescaleDB, Kafka | 025 |
 | Lisans | İki katmanlı politika | 021 |
 
 ## 10. 5. aşamaya devredilenler
