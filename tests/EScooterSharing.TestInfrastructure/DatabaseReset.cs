@@ -9,6 +9,8 @@ namespace EScooterSharing.TestInfrastructure;
 /// </summary>
 public sealed class DatabaseReset
 {
+    private const int MaxAttempts = 5;
+
     private readonly string _connectionString;
     private readonly string[] _schemas;
     private Respawner? _respawner;
@@ -31,6 +33,19 @@ public sealed class DatabaseReset
             TablesToIgnore = ["__ef_migrations_history"],
         });
 
-        await _respawner.ResetAsync(connection);
+        // The host under test keeps working between tests (the Outbox processor, consumers, the capture job), so the
+        // deletes can deadlock with it. PostgreSQL then aborts one side; if it was ours, deleting again is safe.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await _respawner.ResetAsync(connection);
+                return;
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.DeadlockDetected && attempt < MaxAttempts)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100 * attempt), cancellationToken);
+            }
+        }
     }
 }
