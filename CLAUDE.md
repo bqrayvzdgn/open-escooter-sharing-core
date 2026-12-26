@@ -20,7 +20,7 @@ EF üretilen migration sınıfını `public` bırakır; mimari test ("modülde t
 Arayüzler: Swagger `:8080/swagger`, Aspire Dashboard `:18888`, RabbitMQ `:15672`, Mailpit `:8025`.
 
 ## Çalışma şekli (Claude için)
-1. `docs/design/05-reconciliation.md` §4'teki **yol haritasını sırayla** uygula. Şu anki hedef **Faz A (A3–A5; A1 bitti, A2 iptal)**, ardından **M1 = B0–B10**; M1 bitince proje sahibi kodu anlayana kadar M2'ye (Faz C) başlama. Her adım tek PR; bir adımı bitirmeden diğerine başlama, adım bitince dur ve özetle. Her adımın başında dokunacağın kodu proje sahibiyle uçtan uca incele.
+1. `docs/design/05-reconciliation.md` §4'teki **iş listesini** izle. Faz ve kilometre taşı ayrımı yok; şu anki hedef **MVP** (§4 "MVP"), kalan işler MVP'den sonra aynı listeden sürer. Her adım tek PR; bir adımı bitirmeden diğerine başlama, adım bitince dur ve özetle. Her adımın başında dokunacağın kodu proje sahibiyle uçtan uca incele. Listedeki parantez içi kodlar (A3, B4, C3…) bu dosyada ve `docs/design/`'da geçen eski adım kodlarıdır.
 2. Mimariden sapman gerekiyorsa önce sor; onaylanırsa **aynı PR'da** `docs/design/04-system-design.md` §7'ye yeni ADR ekle (bağlam / karar / elenen / bedel) ya da mevcut ADR'yi güncelle.
 3. Proje sahibi MQTT, PostGIS, OpenTelemetry, Testcontainers, k6, Kubernetes, Terraform ve Keycloak/OIDC'de yeni ve kodu tamamen anlamak istiyor. Her adımın sonunda kısa bir "ne yapıldı / neden / hangi dosyalara bakmalı" özeti yaz; bu teknolojileri ilk kullandığın yerde koda kısa bir açıklayıcı yorum ekle.
 4. Projenin ikinci amacı proje sahibinin yetkinlik eksiklerini kapatmak (`docs/design/competency.md`, K18). Her adımın özetine bir **"Yetkinlik"** satırı ekle: hangi satırı ilerletti, kanıtı hangi test/dosya. Adım birleşince tablodaki "Durum" sütununu aynı PR'da güncelle. Bir alanı "kanıtlandı" saymak için kod + test + doküman gerekir; sadece paket eklemek sayılmaz.
@@ -112,7 +112,7 @@ Arayüzler: Swagger `:8080/swagger`, Aspire Dashboard `:18888`, RabbitMQ `:15672
 
 ## Git
 - Conventional Commits: `feat(rentals): add unlock timeout sweeper`, `fix(telemetry): ...`, `test`, `docs`, `chore`, `refactor`. Scope = modül adı.
-- Branch: `feat/<adım-no>-<kısa-ad>` (ör. `feat/A3-outbox-signal`), `dev`'den açılır; PR'lar `dev`'e. `prod` sadece `dev`'den sürüm birleşmesi alır (ARCHITECTURE.md K31).
+- Branch: `feat/<adım-no>-<kısa-ad>` (ör. `feat/8-position-version`), `dev`'den açılır; PR'lar `dev`'e. `prod` sadece `dev`'den sürüm birleşmesi alır (ARCHITECTURE.md K31).
 - Bir PR = yol haritasında bir adım. PR açıklamasında: ne yapıldı, nasıl test edildi, `docs/design/`'da (ADR) değişen bir şey var mı.
 - Kod, yorumlar, commit mesajları ve README İngilizce; `docs/design/`, ARCHITECTURE.md ve CLAUDE.md Türkçe.
 - Sır (şifre, token, sertifika) commit edilmez; geliştirme değerleri `.env.example`'da, gerçek `.env` `.gitignore`'da.
