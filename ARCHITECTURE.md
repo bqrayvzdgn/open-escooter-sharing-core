@@ -4,7 +4,7 @@
 > **TARİHÇE (2026-12-15, A1):** Bu doküman artık tasarımın doğruluk kaynağı **değildir**. Kaynak [`docs/design/`](docs/design/01-vision.md) (01 → 05; kararlar 04 §7'de ADR olarak). Burada yazılanlar, Faz A ve B adımları bitene kadar **kodun bugünkü hâlinin** açıklamasıdır. Çatışmada `docs/design/` kazanır. İçerik silinmedi; K kararları tarih olarak kalır.
 > Yol haritası: [05 §4](docs/design/05-reconciliation.md#4-yeni-yol-haritası). Yetkinlik tablosu: [docs/design/competency.md](docs/design/competency.md).
 
-**Durum:** Tarihçe. Şu anki hedef: Faz A (A3–A5; A1 bitti, A2 iptal), ardından M1 = B0–B10 ([05 §4](docs/design/05-reconciliation.md#4-yeni-yol-haritası)).
+**Durum:** Tarihçe. Şu anki hedef: MVP ([05 §4](docs/design/05-reconciliation.md#4-yeni-yol-haritası)).
 **Kök namespace:** `EScooterSharing` (K30; eski adı `ScooterShare`)
 
 ### K → ADR eşlemesi (A1)

@@ -8,7 +8,7 @@ and real payment or push providers plug in around it.
 It is built as a .NET 10 modular monolith (`Identity`, `Fleet`, `Zones`, `Rentals`, `Billing`,
 `Notifications`), a separate MQTT `Telemetry` service and a scooter `Simulator`.
 
-> Status: work in progress — milestone **M1 (core version)**.
+> Status: work in progress — working towards the **MVP** (find, rent, end a ride and get charged, on the simulator).
 > The design (in Turkish) lives in [docs/design/](docs/design/01-vision.md); [ARCHITECTURE.md](ARCHITECTURE.md) is the history of the current code; coding rules in [CLAUDE.md](CLAUDE.md).
 
 ## What the core covers

@@ -569,6 +569,8 @@ sequenceDiagram
 ### ADR-025 — Öğrenme için eklenen teknolojiler ve sırası
 *(2026-12-26)*
 
+> Fazlar 2026-12-26'da kaldırıldı. Aşağıdaki teknolojiler MVP'den sonradır; güncel sıra [05 §4](05-reconciliation.md#4-yeni-yol-haritası).
+
 - **Bağlam:** Proje bir öğrenme projesidir; proje sahibi bir sistem tasarımında görülen teknolojileri burada kullanmak istiyor. 02 §4'teki ölçek bunların çoğunu gerektirmiyor.
 - **Karar:** Teknolojiler aşama aşama eklenir, hepsi birden değil. Her biri, çözdüğü sorun projede gösterilerek eklenir ve adımın başında kendi tasarım notunu alır.
 

@@ -159,86 +159,75 @@
 
 ## 4. Yeni yol haritası
 
+*(2026-12-26: faz ve kilometre taşı ayrımı (Faz A–F, M1–M3) kaldırıldı. Önce MVP yapılır, kalan işler aynı listeden sürer.)*
+
 Her adım **tek PR**. Her adımın başında, dokunduğu kodun uçtan uca incelemesi proje sahibiyle birlikte yapılır. Adım bitince "ne yapıldı / neden / nereye bakmalı / yetkinlik" özeti yazılır.
 
-### Faz A — Zemin (iş modüllerinden önce)
+### MVP
 
-| # | Adım | Bitti kriteri |
+**Hedef:** Sürücü kayıt olur, aracı bulur, kiralar, yolculuğu bitirir ve ücret sahte ödeme sağlayıcısından tahsil edilir. MVP simülatörle çalışan bir gösterimdir, yasal olarak işletilemez.
+
+**Kapsam: 7 adım** (proje sahibi seçti, 2026-12-26). Yapım sırası 8 → 3 → 10 → 11 → 16 → 17 → 20.
+
+| Sıra | İş | MVP'deki hâli |
 |---|---|---|
-| A1 | CLAUDE.md ve ARCHITECTURE.md'yi yeni tasarıma bağla (§3); ADR-018'i güncelle | Çatışan kural kalmaz; ARCHITECTURE.md başında yönlendirme notu var |
-| ~~A2~~ | **İptal (2026-12-26):** Redis kaldırılmıyor (ADR-008) | — |
-| A3 | Outbox: commit sonrası sinyal + aktarım gecikmesi metriği | Test: olay commit'ten sonra < 100 ms'de aracıda (sahte saatle değil, gerçek konteynerle ölçülür) |
-| A4 | Paylaşılan transaction altyapısı + mimari test istisnası (ADR-006) | Test: iki modülün yazması tek transaction'da; biri hata verince ikisi de geri alınır. Mimari test başka bir çapraz bağımlılığı reddeder |
-| A5 | Keycloak: compose, Testcontainers, JWT doğrulama, rol → politika; Identity'nin kendi token kodu silinir; Hesap modülü (`/accounts/me`, *Hesap açıldı*) | Testler Keycloak token'ıyla çalışır; sürücü operatör uç noktasından `403` alır |
+| 8 | Konum olayı | Sıra numarası `(epoch, seq)` eklenir, Filo kilit durumunu ve doğruluğu saklar. Yayın bugünkü gibi outbox'tan |
+| 3 | Modüller arası paylaşılan transaction | Tam |
+| 10 | Filo: araç tahsisi ve türetilmiş durum | Tam. Düşük bataryalı araç kiralanamaz |
+| 11 | Kiralama başlatmayı tahsise taşıma | Tam |
+| 16 | Yolculuk bitirme | Mevcut bölgelerle park kontrolü, süre ve tahmini ücret, eski konumda bitişi kabul edip işaretleme, hareket hâlinde kilit reddi. Anlık konum isteme, saha görevi, vaka, güzergâh özeti ve en yakın alan yok |
+| 17 | Tahsilat | Vergi, yuvarlama, tek tahsilat (zaman aşımında durum sorgusu), borçlu sürücüyü engelleme. Fatura, ek provizyon, iade ve yöntem silme yok |
+| 20 | Simülatör ve uçtan uca test | Tek senaryo: bir yolculuk |
 
-### Faz B — M1: "Bir yolculuk ve bir saha görevi, uçtan uca"
+Keycloak, sözleşme, yaş ve telefon (4, 5, 6, 19) MVP dışındadır; gerçek kullanıcıdan önce zorunludur.
 
-| # | Adım | Bitti kriteri |
+**MVP'yi etkilemeyen açık konular:** taşıma kütüphanesi (ADR-005), Elasticsearch ve S3, canlı demo haritası, dağıtım hedefi, cihazda mTLS.
+
+### Bütün işler
+
+Parantez içi 2026-12-15 kodlarıdır; "ek" o planda adımı olmayan iştir. Başka dokümanlardaki A–F kodları bu listeden okunur. Sıra bağımlılıklara göredir; MVP, bağımlılıkları kırpılmış hâliyle yukarıdaki adımları önden alır.
+
+| Sıra | İş | Önce gereken |
 |---|---|---|
-| B0 | İzleme (ADR-025): Compose'a OTel Collector, Prometheus, Tempo ve Grafana; bir pano kod olarak repoda | Bir kilit açma isteğinin izi (HTTP → olay → MQTT → onay) ve metrikleri Grafana'da görünür |
-| B1 | Cihaz kimliği ve araç eşlemesi; telemetri anahtarı `device_id` | Test: cihaz değişince eski ve yeni cihazın sıra numaraları karışmaz |
-| B2 | Konum olayı: kilit durumu + sürüm; outbox'sız yayın, Fleet'te sürüm karşılaştırma | `MqttDuplicateAndOrderingTests` (konum kısmı): eski sürüm Fleet'i geri almaz |
-| B3 | Bağlantı takibi (LWT + yaşam sinyali) ve yeniden bağlanmada bekleyen komutların gönderimi | `CommsLostTests` (durum kısmı): kopma → olay; geri gelme → bekleyen kilit komutu teslim |
-| B4 | Filo: tahsis, tahsis fazı, türetilmiş durum ve geçmişi; MDS makinesi görünüme döner; Rentals → Fleet tüketicileri silinir; Redis GEO indeksi "kiralanabilir" formülüne geçer | Birim: kiralanabilirlik formülü; entegrasyon: tahsis indeksi |
-| B5 | Kiralama başlatma tahsise taşınır; eşzamanlı aynı anahtar | `DoubleRentalRaceTests` Filo tahsisine karşı yeşil (50 paralel → 1 kazanan) |
-| B6 | Yolculuk bitirme (ADR-016): eski konum kuralı, iki süre, kilit bekliyor, hareket hâlinde ret, bitişten sonra hareket | `CommsLostTests` (yolculuk kısmı), `EndTripTests` |
-| B7 | Ödeme: tahsilat, vergi, yuvarlama, borç; sağlayıcı sözleşmesi (ADR-024) | Fiyat hesabı birim testleri; zaman aşımında durum sorgusu → tek tahsilat |
-| B8 | Saha operasyonu: modül, batarya görevi, üstlen/tamamla tahsisle, geçersiz kapanma | Test: sürücü ve görevli aynı araca aynı anda → tek kazanan; bakım bitince araç arada kiralanabilir görünmez |
-| B9 | Hesap uygunluğu: ödeme yöntemi ve borç olayları | Test: borçlu sürücü `422` alır |
-| B10 | Simülatör senaryo sürücüsü + "bir yolculuk, bir görev" uçtan uca testi | `EndToEndTests` (M1) yeşil |
-
-**M1 sonrası duraklama:** Proje sahibi M1 kodunu baştan sona anlayana kadar M2'ye geçilmez.
-
-### M1'den sonra — Öğrenme teknolojileri (ADR-025)
-
-M1 duraklamasının ardından, Faz C'den önce.
-
-| # | Adım |
-|---|---|
-| T1 | SignalR: haritada canlı araç konumları |
-| T2 | API gateway (YARP ya da Nginx; adımın başında seçilir): tek giriş, yük dengeleme |
-| T3 | k6 ile ilk yük ölçümü (ayrıntılı analiz D4'te) |
-
-### Faz C — M2: Yasal yetenekler ve sağlamlaştırma
-
-| # | Adım |
-|---|---|
-| C1 | Bölgeler: GeoJSON içe aktarma, sürümlü set, hizmet alanı, geçerlilik aralığı, en yakın izinli alan (ADR-023 ifade indeksi) |
-| C2 | Bölge setinin cihaza dağıtımı + sunucu denetimi + süreli hız komutu (ADR-007); simülatörde bölge değerlendirmesi |
-| C3 | Hesap: telefon, sözleşme verisi (şifreli), yaş; mevzuat profili iskeleti (ADR-022) ve dönem yardımcısı |
-| C4 | Vaka modülü; devrilme → destek uyarısı + telemetri penceresi |
-| C5 | Bildirim modülü (e-posta → Mailpit) |
-| C6 | Veri paylaşımı: U-Net sahte adaptörü, sıklık kuralı, gecikme alarmı, sözleşme verisi, aylık rapor |
-| C7 | Saha: diğer otomatik görevler ve yasal son tarihler; filo bandı ve ilçe kotası |
-| C8 | Ödeme: ek provizyon, iade, e-fatura sahte adaptörü; zorla bitiş (FR-RT-08) |
-| C9 | Tekrar/sıra kontrolünün tamamı, GPS filtresi, çevrimdışı tampon (backfill); saklama ve imha işi (ADR-012) |
-
-### Faz D — Cila
-
-| # | Adım |
-|---|---|
-| D1 | GBFS v3 yayını; rezervasyon (FR-RT-06) |
-| D2 | Cihaz protokolü dokümanı (ADR-017) + bir MQTT 3.1.1 adaptör örneği |
-| D3 | Kaos senaryoları (simülatörle) |
-| D4 | k6 yük testi (tasarım payı), darboğaz analizi, performans raporu; PostGIS ile Redis GEO karşılaştırması (ADR-008) |
-| D5 | Test kapsamı raporu, README, mimari diyagramlar |
-
-### Faz E — M3: Dağıtım
-
-Eski Faz 7 aynen geçerli: üretim imajları, Helm, Terraform + kind, CD, çok kopya + HPA, izleme. ADR-013'teki yedekten geri yükleme betiği buna eklenir.
-
-### Faz F — En son (ADR-025)
-
-Kubernetes Faz E'dedir. Yük, simülatörle üretilir.
-
-| # | Adım |
-|---|---|
-| F1 | TimescaleDB: konum geçmişi |
-| F2 | Kafka: telemetri akışı |
-
-Elasticsearch ve S3 uyumlu dosya deposu yol haritasında adım değildir; ihtiyaç doğarsa eklenir.
+| 1 | Outbox: commit sonrası sinyal (< 100 ms testi), gecikme metriği, taşıma kütüphanesi kararı (A3) | — |
+| 2 | İzleme: OTel Collector, Prometheus, Tempo, Grafana (B0) | — |
+| 3 | Modüller arası paylaşılan transaction + mimari test istisnası (A4) | — |
+| 4 | Keycloak, Hesap modülü, roller, rate limiting (A5 + ek) | — |
+| 5 | Mevzuat profili iskeleti, İstanbul dönem yardımcısı (C3'ün yarısı) | 4 |
+| 6 | Sözleşme onayı ve verisi, yaş, telefon, hesap silme (C3 + ek) | 5 |
+| 7 | Cihaz kimliği ve araç eşlemesi, operatör araç kaydı ve filo görünümü (B1 + ek) | 4 |
+| 8 | Sürümlü konum olayı (B2) | 7 |
+| 9 | Bağlantı takibi, bekleyen komutların yeniden gönderimi (B3) | 7 |
+| 10 | Filo: araç tahsisi ve türetilmiş durum (B4) | 3, 8 |
+| 11 | Kiralama başlatmayı tahsise taşıma (B5) | 10 |
+| 12 | Saha modülü, görev temeli, elle görev, batarya görevi (B8 + ek) | 10 |
+| 13 | Vaka modülü, devrilme uyarısı (C4) | 8 |
+| 14 | Bildirim modülü (C5) | 4 |
+| 15 | Bölgeler: GeoJSON, sürümlü set, harita uç noktası (C1) | — |
+| 16 | Yolculuk bitirme, süre ve tahmini ücret görme (B6 + ek) | 9, 11, 12, 13, 15 |
+| 17 | Tahsilat, borç, ödeme yöntemi silme (B7 + ek) | 16 |
+| 18 | Ek provizyon, iade, e-fatura sahte adaptörü, zorla bitiş (C8) | 17 |
+| 19 | Kiralamaya uygunluk (B9) | 6, 17 |
+| 20 | Simülatör senaryo sürücüsü, uçtan uca test (B10) | 12, 19 |
+| 21 | Bölge setinin cihaza dağıtımı, sunucu denetimi (C2) | 9, 15 |
+| 22 | Kalan saha görevleri, yasal süreler, filo bandı ve kota (C7) | 12, 14, 15 |
+| 23 | U-Net sahte adaptörü, aylık rapor (C6) | 6, 13 |
+| 24 | Telemetri sağlamlaştırma, GPS filtresi, backfill, saklama ve imha (C9) | 8 |
+| 25 | Rezervasyon, GBFS v3 yayını (D1) | 11, 15 |
+| 26 | SignalR ile canlı konumlar (T1) | 8, 10 |
+| 27 | API gateway (T2) | 4 |
+| 28 | İlk k6 ölçümü (T3) | 20 |
+| 29 | TimescaleDB (F1) | 24 |
+| 30 | Kafka telemetri akışı (F2) | 24 |
+| 31 | Cihaz protokolü dokümanı, MQTT 3.1.1 adaptör örneği (D2) | 21, 24 |
+| 32 | Üretim imajları, Helm, Terraform, CD, çok kopya, yedekten dönüş (E; birkaç PR) | 27, 30 |
+| 33 | Kaos senaryoları (D3) | 30 |
+| 34 | Yük testi ve performans raporu, PostGIS–Redis GEO karşılaştırması (D4) | 32 |
+| 35 | Kapsam raporu, README, diyagramlar (D5) | hepsi |
 
 ### Eski adımların karşılığı
+
+Bu tablo ARCHITECTURE.md'deki eski numaraları 2026-12-15 kodlarına (A, B, C, D, E) bağlar. Bu kodların bugünkü sırası yukarıdaki listede parantez içindedir.
 
 | Eski | Yeni |
 |---|---|
