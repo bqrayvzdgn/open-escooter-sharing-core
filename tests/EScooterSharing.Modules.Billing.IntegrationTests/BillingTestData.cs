@@ -22,6 +22,7 @@ internal sealed class BillingTestData(BillingApiFixture fixture)
             new Money(1000, "TRY"),
             new Money(350, "TRY"),
             new Money(preAuthMinor, "TRY"),
+            taxRateBps: 2000,
             validFrom ?? LongAgo,
             validTo).Value;
         await WriteAsync(db => db.PricingPlans.Add(plan));

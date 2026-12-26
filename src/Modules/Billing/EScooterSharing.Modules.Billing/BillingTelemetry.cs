@@ -16,6 +16,10 @@ internal static class BillingTelemetry
     public static readonly Counter<long> Releases = Meter.CreateCounter<long>(
         "billing.releases", unit: "{release}", description: "Pre-authorizations given back to the rider.");
 
+    /// <summary>Tagged with <c>outcome</c>: captured, declined, postponed.</summary>
+    public static readonly Counter<long> Captures = Meter.CreateCounter<long>(
+        "billing.captures", unit: "{capture}", description: "Capture attempts by outcome.");
+
     public static readonly Histogram<double> ProviderLatency = Meter.CreateHistogram<double>(
         "billing.provider.latency", unit: "ms", description: "Time the payment provider took to answer a hold request.");
 }

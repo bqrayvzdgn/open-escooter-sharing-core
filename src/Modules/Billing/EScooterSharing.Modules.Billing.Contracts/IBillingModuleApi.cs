@@ -14,4 +14,7 @@ public interface IBillingModuleApi
 
     /// <summary>Whether the user has a default card the pre-authorization can be placed on.</summary>
     Task<bool> HasValidPaymentMethodAsync(UserId userId, CancellationToken cancellationToken);
+
+    /// <summary>Whether a ride of the user is still not paid for; such a user may not rent (FR-PY-06).</summary>
+    Task<bool> HasOpenDebtAsync(UserId userId, CancellationToken cancellationToken);
 }

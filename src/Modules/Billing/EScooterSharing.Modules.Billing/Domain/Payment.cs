@@ -14,6 +14,15 @@ internal enum PaymentStatus
 
     /// <summary>The hold was given back (unlock failed, reservation dropped).</summary>
     Released,
+
+    /// <summary>The ride is priced; the money is not taken yet.</summary>
+    CapturePending,
+
+    /// <summary>The money was taken; anything above the hold is left as debt.</summary>
+    Captured,
+
+    /// <summary>The provider refused to take the money; the whole price is debt.</summary>
+    CaptureFailed,
 }
 
 internal sealed record PaymentAuthorizedDomainEvent(Guid RentalId, string AuthorizationId, Money Amount, DateTimeOffset OccurredAt) : IDomainEvent;
@@ -63,6 +72,22 @@ internal sealed class Payment : AggregateRoot<PaymentId>
 
     public string? FailureReason { get; private set; }
 
+    /// <summary>The price of the ride; null until it has ended.</summary>
+    public long? AmountMinor { get; private set; }
+
+    /// <summary>The tax inside <see cref="AmountMinor"/>.</summary>
+    public long? TaxMinor { get; private set; }
+
+    public long CapturedMinor { get; private set; }
+
+    /// <summary>What the rider still owes for this ride (FR-PY-06).</summary>
+    public long DebtMinor { get; private set; }
+
+    public int CaptureAttempts { get; private set; }
+
+    /// <summary>When the capture job should try next; null unless the capture is pending.</summary>
+    public DateTimeOffset? NextCaptureAt { get; private set; }
+
     /// <summary>What the provider got for the hold: the same key on a retry returns the same hold, not a new one.</summary>
     public string IdempotencyKey { get; private set; }
 
@@ -73,6 +98,11 @@ internal sealed class Payment : AggregateRoot<PaymentId>
     public static string AuthorizeKey(Guid rentalId) => $"{rentalId}:authorize";
 
     public static string ReleaseKey(Guid rentalId) => $"{rentalId}:release";
+
+    public static string CaptureKey(Guid rentalId) => $"{rentalId}:capture";
+
+    /// <summary>What to ask the provider for: never more than it holds (03: capture ≤ pre-authorization).</summary>
+    public Money ToCapture => new(Math.Min(AmountMinor ?? 0, AuthorizedMinor ?? 0), Currency!);
 
     public static Payment Authorized(Guid rentalId, UserId userId, Money amount, string authorizationId, DateTimeOffset now)
     {
@@ -109,6 +139,61 @@ internal sealed class Payment : AggregateRoot<PaymentId>
         }
 
         Status = PaymentStatus.Released;
+        UpdatedAt = now;
+        return Result.Success();
+    }
+
+    /// <summary>The ride ended: remember its price and let the capture job take the money.</summary>
+    public Result RequestCapture(Money amount, Money tax, DateTimeOffset now)
+    {
+        if (Status != PaymentStatus.Authorized || amount.Currency != Currency)
+        {
+            return BillingErrors.InvalidPaymentTransition;
+        }
+
+        Status = PaymentStatus.CapturePending;
+        AmountMinor = amount.Minor;
+        TaxMinor = tax.Minor;
+        NextCaptureAt = now;
+        UpdatedAt = now;
+        return Result.Success();
+    }
+
+    public Result ConfirmCapture(DateTimeOffset now) => FinishCapture(PaymentStatus.Captured, ToCapture.Minor, failureReason: null, now);
+
+    public Result DeclineCapture(string reason, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        return FinishCapture(PaymentStatus.CaptureFailed, capturedMinor: 0, reason, now);
+    }
+
+    /// <summary>The provider could not be reached: try again later, doubling the wait up to <paramref name="maxDelay"/>.</summary>
+    public Result PostponeCapture(DateTimeOffset now, TimeSpan initialDelay, TimeSpan maxDelay)
+    {
+        if (Status != PaymentStatus.CapturePending)
+        {
+            return BillingErrors.InvalidPaymentTransition;
+        }
+
+        var delay = initialDelay * Math.Pow(2, Math.Min(CaptureAttempts, 30));
+        CaptureAttempts++;
+        NextCaptureAt = now + (delay < maxDelay ? delay : maxDelay);
+        UpdatedAt = now;
+        return Result.Success();
+    }
+
+    private Result FinishCapture(PaymentStatus status, long capturedMinor, string? failureReason, DateTimeOffset now)
+    {
+        if (Status != PaymentStatus.CapturePending)
+        {
+            return BillingErrors.InvalidPaymentTransition;
+        }
+
+        Status = status;
+        CapturedMinor = capturedMinor;
+        DebtMinor = AmountMinor!.Value - capturedMinor;
+        FailureReason = failureReason;
+        NextCaptureAt = null;
         UpdatedAt = now;
         return Result.Success();
     }

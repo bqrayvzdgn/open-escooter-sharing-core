@@ -35,6 +35,9 @@ internal static class RentalErrors
     public static readonly Error PaymentMethodRequired = Error.BusinessRule(
         "rentals.payment_method_required", "Add a card before renting.");
 
+    public static readonly Error DebtOutstanding = Error.BusinessRule(
+        "rentals.debt_outstanding", "An earlier ride is not paid for yet.");
+
     public static readonly Error RentalNotFound = Error.NotFound(
         "rentals.rental_not_found", "There is no such rental.");
 

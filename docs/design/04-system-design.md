@@ -569,6 +569,7 @@ sequenceDiagram
 
   Belirsiz sonuçta yeniden denemeden önce durum sorgulanır. Sahte sağlayıcı bu davranışları (gecikme, zaman aşımı, ret) ayarlanabilir biçimde taklit eder.
 - **Bedel:** Bu sözleşmeyi karşılamayan bir sağlayıcı desteklenmez.
+- *(2026-12-26)* Tahsilatı mesaj tüketicisi değil, zamanlanmış bir iş yapar. `TripEnded` tüketicisi yalnızca tutarı hesaplayıp ödemeyi "tahsil bekliyor" yapar; iş her denemeden önce sağlayıcıya aynı anahtarla durum sorar ve cevap alamazsa artan aralıklarla yeniden dener. *Elenen:* tüketicide tahsil etmek (mesaj yeniden denemesi sınırlıdır; uzun kesintide tahsilat hata kuyruğunda kalır). *Bedel:* tahsilat en çok bir iş aralığı (1 sn) gecikir.
 
 ### ADR-025 — Öğrenme için eklenen teknolojiler ve sırası
 *(2026-12-26)*

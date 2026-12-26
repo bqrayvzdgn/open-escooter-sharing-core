@@ -78,6 +78,11 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.Property(p => p.FailureReason).HasMaxLength(Payment.MaxReasonLength);
         builder.Property(p => p.IdempotencyKey).HasMaxLength(Payment.MaxProviderRefLength).IsRequired();
 
+        // The capture job looks for due captures; "does this rider owe anything?" is asked before every rental.
+        builder.HasIndex(p => p.NextCaptureAt).HasFilter("status = 'capture_pending'").HasDatabaseName("ix_payments_next_capture_at");
+        builder.HasIndex(p => p.UserId).HasFilter("debt_minor > 0").HasDatabaseName("ix_payments_debtor");
+        builder.Ignore(p => p.ToCapture);
+
         // xmin: release (4.1) and capture (4.6) may race on the same row; EF adds "WHERE xmin = <value read>".
         builder.Property<uint>("xmin").IsRowVersion();
 

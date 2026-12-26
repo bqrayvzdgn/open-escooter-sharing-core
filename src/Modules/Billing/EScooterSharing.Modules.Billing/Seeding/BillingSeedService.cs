@@ -31,6 +31,7 @@ internal sealed class BillingSeedService(IServiceScopeFactory scopeFactory, IOpt
             new Money(settings.UnlockFeeMinor, settings.Currency),
             new Money(settings.PerMinuteMinor, settings.Currency),
             new Money(settings.PreAuthorizationMinor, settings.Currency),
+            settings.TaxRateBps,
             timeProvider.GetUtcNow(),
             validTo: null);
 

@@ -12,7 +12,7 @@ public sealed class PricingPlanTests
     public void Create_WhenValid_KeepsTheAmountsInMinorUnits()
     {
         // Act
-        var plan = PricingPlan.Create(null, Try(1000), Try(350), Try(10_000), Now, null).Value;
+        var plan = PricingPlan.Create(null, Try(1000), Try(350), Try(10_000), 2000, Now, null).Value;
 
         // Assert
         plan.UnlockFee.ShouldBe(Try(1000));
@@ -27,7 +27,7 @@ public sealed class PricingPlanTests
     public void Create_WhenAnAmountIsOutOfRange_Fails(long unlock, long perMinute, long preAuth)
     {
         // Act
-        var result = PricingPlan.Create(null, Try(unlock), Try(perMinute), Try(preAuth), Now, null);
+        var result = PricingPlan.Create(null, Try(unlock), Try(perMinute), Try(preAuth), 2000, Now, null);
 
         // Assert
         result.Error.ShouldBe(BillingErrors.InvalidPricingPlan);
@@ -37,7 +37,7 @@ public sealed class PricingPlanTests
     public void Create_WhenCurrenciesDiffer_Fails()
     {
         // Act
-        var result = PricingPlan.Create(null, Try(1000), new Money(350, "EUR"), Try(10_000), Now, null);
+        var result = PricingPlan.Create(null, Try(1000), new Money(350, "EUR"), Try(10_000), 2000, Now, null);
 
         // Assert
         result.Error.ShouldBe(BillingErrors.InvalidPricingPlan);
@@ -47,7 +47,7 @@ public sealed class PricingPlanTests
     public void Create_WhenItEndsBeforeItStarts_Fails()
     {
         // Act
-        var result = PricingPlan.Create(null, Try(1000), Try(350), Try(10_000), Now, Now);
+        var result = PricingPlan.Create(null, Try(1000), Try(350), Try(10_000), 2000, Now, Now);
 
         // Assert
         result.Error.ShouldBe(BillingErrors.InvalidPricingPlan);
@@ -57,12 +57,36 @@ public sealed class PricingPlanTests
     public void IsActiveAt_IncludesStartAndExcludesEnd()
     {
         // Arrange
-        var plan = PricingPlan.Create(null, Try(1000), Try(350), Try(10_000), Now, Now.AddDays(1)).Value;
+        var plan = PricingPlan.Create(null, Try(1000), Try(350), Try(10_000), 2000, Now, Now.AddDays(1)).Value;
 
         // Act / Assert
         plan.IsActiveAt(Now.AddTicks(-1)).ShouldBeFalse();
         plan.IsActiveAt(Now).ShouldBeTrue();
         plan.IsActiveAt(Now.AddDays(1)).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(0, 1350, 225)]
+    [InlineData(60, 1350, 225)]
+    [InlineData(61, 1700, 283)]
+    [InlineData(600, 4500, 750)]
+    public void Price_ChargesEveryStartedMinuteAndFindsTheTaxInside(int seconds, long total, long tax)
+    {
+        var plan = PricingPlan.Create(null, Try(1000), Try(350), Try(10_000), 2000, Now, null).Value;
+
+        var charge = plan.Price(Now, Now.AddSeconds(seconds));
+
+        charge.Total.ShouldBe(Try(total));
+        charge.Tax.ShouldBe(Try(tax));
+    }
+
+    [Fact]
+    public void Price_WhenTheTaxEndsInHalfAUnit_RoundsUp()
+    {
+        // 3 minor units at 100 % tax hold 1.5 of tax.
+        var plan = PricingPlan.Create(null, Try(2), Try(1), Try(10_000), PricingPlan.MaxTaxRateBps, Now, null).Value;
+
+        plan.Price(Now, Now).Tax.ShouldBe(Try(2));
     }
 
     private static Money Try(long minor) => new(minor, "TRY");

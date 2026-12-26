@@ -76,4 +76,62 @@ public sealed class PaymentTests
         // Assert
         result.Error.ShouldBe(BillingErrors.InvalidPaymentTransition);
     }
+
+    [Theory]
+    [InlineData(4500, 4500, 0)]
+    [InlineData(11_500, 10_000, 1500)]
+    public void ConfirmCapture_TakesAtMostTheHeldAmountAndLeavesTheRestAsDebt(long price, long captured, long debt)
+    {
+        var payment = Priced(price);
+
+        payment.ConfirmCapture(Now).IsSuccess.ShouldBeTrue();
+
+        payment.Status.ShouldBe(PaymentStatus.Captured);
+        payment.CapturedMinor.ShouldBe(captured);
+        payment.DebtMinor.ShouldBe(debt);
+    }
+
+    [Fact]
+    public void DeclineCapture_MakesTheWholePriceDebt()
+    {
+        var payment = Priced(4500);
+
+        payment.DeclineCapture("card_declined", Now).IsSuccess.ShouldBeTrue();
+
+        payment.Status.ShouldBe(PaymentStatus.CaptureFailed);
+        payment.DebtMinor.ShouldBe(4500);
+    }
+
+    [Fact]
+    public void PostponeCapture_DoublesTheWaitUpToTheMaximum()
+    {
+        var payment = Priced(4500);
+        var waits = new List<double>();
+
+        for (var i = 0; i < 4; i++)
+        {
+            payment.PostponeCapture(Now, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30));
+            waits.Add((payment.NextCaptureAt!.Value - Now).TotalSeconds);
+        }
+
+        waits.ShouldBe([5, 10, 20, 30]);
+    }
+
+    [Fact]
+    public void RequestCapture_WhenNothingIsHeld_IsRefused()
+    {
+        var payment = Priced(4500);
+        payment.ConfirmCapture(Now);
+
+        var result = payment.RequestCapture(new Money(1, "TRY"), Money.Zero("TRY"), Now);
+
+        result.Error.ShouldBe(BillingErrors.InvalidPaymentTransition);
+    }
+
+    private static Payment Priced(long price)
+    {
+        var payment = Payment.Authorized(Guid.CreateVersion7(), UserId.New(), PreAuth, "auth_1", Now);
+        payment.RequestCapture(new Money(price, "TRY"), Money.Zero("TRY"), Now).IsSuccess.ShouldBeTrue();
+        return payment;
+    }
 }

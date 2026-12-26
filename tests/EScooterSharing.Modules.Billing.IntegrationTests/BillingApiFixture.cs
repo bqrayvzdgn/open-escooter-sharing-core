@@ -45,6 +45,9 @@ public sealed class BillingApiFixture : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("Zones:Seed:Enabled", "false");
         builder.UseSetting("Billing:Seed:Enabled", "false");
         builder.UseSetting("Billing:FakeProvider:Latency", "00:00:00");
+        builder.UseSetting("Billing:Capture:Interval", "00:00:00.100");
+        builder.UseSetting("Billing:Capture:InitialRetryDelay", "00:00:00.100");
+        builder.UseSetting("Billing:Capture:MaxRetryDelay", "00:00:00.500");
 
         builder.ConfigureTestServices(services =>
         {
