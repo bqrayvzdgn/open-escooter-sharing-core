@@ -21,6 +21,8 @@ internal sealed class VehiclePositionChangedMapper : DomainEventMapper<DevicePos
             BatteryPct = reading.BatteryPct,
             DeviceTs = reading.DeviceTs,
             IsOnTrip = !reading.Locked,
+            Epoch = reading.Epoch,
+            Seq = reading.Seq,
             OccurredAt = reading.DeviceTs,
         };
     }
