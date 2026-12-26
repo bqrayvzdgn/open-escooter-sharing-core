@@ -20,31 +20,17 @@ namespace EScooterSharing.Telemetry.Infrastructure;
 internal sealed partial class TelemetryPartitionMaintenance(
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
-    ILogger<TelemetryPartitionMaintenance> logger) : IHostedService, IDisposable
+    ILogger<TelemetryPartitionMaintenance> logger) : BackgroundService
 {
     public const int DaysAhead = 7;
 
     private static readonly TimeSpan Period = TimeSpan.FromHours(1);
 
-    private readonly CancellationTokenSource _stopping = new();
-    private Task? _loop;
-
-    public async Task StartAsync(CancellationToken cancellationToken)
+    public override async Task StartAsync(CancellationToken cancellationToken)
     {
         await EnsurePartitionsAsync(cancellationToken);
-        _loop = RunAsync(_stopping.Token);
+        await base.StartAsync(cancellationToken);
     }
-
-    public async Task StopAsync(CancellationToken cancellationToken)
-    {
-        await _stopping.CancelAsync();
-        if (_loop is not null)
-        {
-            await _loop.WaitAsync(cancellationToken);
-        }
-    }
-
-    public void Dispose() => _stopping.Dispose();
 
     /// <summary>Creates any missing partition from yesterday to <see cref="DaysAhead"/> days ahead (UTC days).</summary>
     public async Task EnsurePartitionsAsync(CancellationToken cancellationToken)
@@ -67,16 +53,18 @@ internal sealed partial class TelemetryPartitionMaintenance(
         }
     }
 
-    private async Task RunAsync(CancellationToken cancellationToken)
+    // BackgroundService owns the stopping token and tolerates a second stop after disposal, which happens when two
+    // callers stop the host at once.
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         try
         {
             using var timer = new PeriodicTimer(Period, timeProvider);
-            while (await timer.WaitForNextTickAsync(cancellationToken))
+            while (await timer.WaitForNextTickAsync(stoppingToken))
             {
                 try
                 {
-                    await EnsurePartitionsAsync(cancellationToken);
+                    await EnsurePartitionsAsync(stoppingToken);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -84,7 +72,7 @@ internal sealed partial class TelemetryPartitionMaintenance(
                 }
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             // Stopping.
         }
