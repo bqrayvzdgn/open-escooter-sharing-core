@@ -20,6 +20,9 @@ internal sealed class FakePaymentProvider(IOptions<FakePaymentProviderOptions> o
     /// <summary>A valid card whose issuer refuses every hold.</summary>
     public const string DeclineToken = "tok_decline";
 
+    /// <summary>A card that accepts the hold and refuses to pay it.</summary>
+    public const string CaptureDeclineToken = "tok_capture_declined";
+
     public const string DeclineCode = "card_declined";
 
     /// <summary>One million: <see cref="FakePaymentProviderOptions.FailureRate"/> is applied with this resolution.</summary>
@@ -30,6 +33,7 @@ internal sealed class FakePaymentProvider(IOptions<FakePaymentProviderOptions> o
         [VisaToken] = new CardDetails("visa", "4242"),
         [MastercardToken] = new CardDetails("mastercard", "4444"),
         [DeclineToken] = new CardDetails("visa", "0002"),
+        [CaptureDeclineToken] = new CardDetails("visa", "0003"),
     };
 
     private readonly ConcurrentDictionary<string, AuthorizationResult> _authorizations = new(StringComparer.Ordinal);
@@ -37,6 +41,24 @@ internal sealed class FakePaymentProvider(IOptions<FakePaymentProviderOptions> o
     private readonly ConcurrentDictionary<string, byte> _heldAuthorizations = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, int> _callsPerKey = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, int> _releasesPerAuthorization = new(StringComparer.Ordinal);
+
+    private readonly ConcurrentDictionary<string, CaptureResult> _captures = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, byte> _refusingCapture = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, long> _capturedMinor = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, int> _capturesPerAuthorization = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, int> _lostCaptureAnswers = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, int> _unreachableCaptures = new(StringComparer.Ordinal);
+
+    /// <summary>How many times money was actually taken for a hold; with idempotency keys this stays at 1.</summary>
+    public int CapturesOf(string authorizationId) => _capturesPerAuthorization.GetValueOrDefault(authorizationId);
+
+    public long CapturedMinor(string authorizationId) => _capturedMinor.GetValueOrDefault(authorizationId);
+
+    /// <summary>Test hook: the next captures of this hold take the money, but the answer never arrives (a timeout).</summary>
+    public void LoseCaptureAnswers(string authorizationId, int count) => _lostCaptureAnswers[authorizationId] = count;
+
+    /// <summary>Test hook: the next captures of this hold do not reach the provider.</summary>
+    public void FailCaptures(string authorizationId, int count) => _unreachableCaptures[authorizationId] = count;
 
     /// <summary>How many times a key was sent (tests: "the provider was asked once").</summary>
     public int CallsFor(string idempotencyKey) => _callsPerKey.GetValueOrDefault(idempotencyKey);
@@ -67,6 +89,11 @@ internal sealed class FakePaymentProvider(IOptions<FakePaymentProviderOptions> o
 
             var authorizationId = string.Create(CultureInfo.InvariantCulture, $"auth_{Guid.CreateVersion7():N}");
             _heldAuthorizations[authorizationId] = 0;
+            if (token == CaptureDeclineToken)
+            {
+                _refusingCapture[authorizationId] = 0;
+            }
+
             return AuthorizationResult.Approve(authorizationId);
         });
     }
@@ -82,6 +109,41 @@ internal sealed class FakePaymentProvider(IOptions<FakePaymentProviderOptions> o
             _releasesPerAuthorization.AddOrUpdate(authorizationId, 1, (_, count) => count + 1);
         }
     }
+
+    public async Task<CaptureResult> CaptureAsync(string authorizationId, Money amount, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        _callsPerKey.AddOrUpdate(idempotencyKey, 1, (_, calls) => calls + 1);
+        await SimulateNetworkAsync(cancellationToken);
+        if (Take(_unreachableCaptures, authorizationId))
+        {
+            throw new PaymentProviderUnavailableException("The payment provider is unreachable (simulated).");
+        }
+
+        var result = _captures.GetOrAdd(idempotencyKey, key =>
+        {
+            if (_refusingCapture.ContainsKey(authorizationId) || !_heldAuthorizations.TryRemove(authorizationId, out _))
+            {
+                return new CaptureResult(false, DeclineCode);
+            }
+
+            _capturedMinor[authorizationId] = amount.Minor;
+            _capturesPerAuthorization.AddOrUpdate(authorizationId, 1, (_, count) => count + 1);
+            return new CaptureResult(true, null);
+        });
+
+        return Take(_lostCaptureAnswers, authorizationId)
+            ? throw new PaymentProviderUnavailableException("The payment provider timed out (simulated).")
+            : result;
+    }
+
+    public async Task<CaptureResult?> FindCaptureAsync(string idempotencyKey, CancellationToken cancellationToken)
+    {
+        await SimulateNetworkAsync(cancellationToken);
+        return _captures.GetValueOrDefault(idempotencyKey);
+    }
+
+    private static bool Take(ConcurrentDictionary<string, int> remaining, string key) =>
+        remaining.TryGetValue(key, out var count) && count > 0 && remaining.TryUpdate(key, count - 1, count);
 
     private async Task SimulateNetworkAsync(CancellationToken cancellationToken)
     {

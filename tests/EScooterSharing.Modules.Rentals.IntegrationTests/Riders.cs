@@ -47,6 +47,9 @@ internal static class TestCards
 
     /// <summary>Accepted as a card, declined at every pre-authorization.</summary>
     public const string Decline = "tok_decline";
+
+    /// <summary>Accepts the hold and refuses to pay it.</summary>
+    public const string CaptureDeclined = "tok_capture_declined";
 }
 
 internal sealed record RentalDto(Guid Id, Guid VehicleId, string Status, string Mode, long QuotedUnlockFeeMinor, long QuotedPerMinuteMinor, string Currency, DateTimeOffset? UnlockDeadline, string? FailureReason, DateTimeOffset? StartedAt,

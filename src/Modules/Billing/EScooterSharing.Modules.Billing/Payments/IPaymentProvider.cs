@@ -13,6 +13,9 @@ internal sealed record AuthorizationResult(bool Approved, string? AuthorizationI
     public static AuthorizationResult Decline(string code) => new(false, null, code);
 }
 
+/// <summary>The answer to a capture. A refusal is a normal answer, not an exception.</summary>
+internal sealed record CaptureResult(bool Approved, string? DeclineCode);
+
 /// <summary>The provider could not be reached or answered with an error; the caller retries later.</summary>
 internal sealed class PaymentProviderUnavailableException(string message) : Exception(message);
 
@@ -31,4 +34,12 @@ internal interface IPaymentProvider
 
     /// <exception cref="PaymentProviderUnavailableException">The provider is down; the hold may still be in place.</exception>
     Task ReleaseAsync(string authorizationId, string idempotencyKey, CancellationToken cancellationToken);
+
+    /// <summary>Takes <paramref name="amount"/> (at most the held amount) and gives the rest of the hold back.</summary>
+    /// <exception cref="PaymentProviderUnavailableException">No answer: the money may or may not have been taken.</exception>
+    Task<CaptureResult> CaptureAsync(string authorizationId, Money amount, string idempotencyKey, CancellationToken cancellationToken);
+
+    /// <summary>What became of an earlier capture with this key; null when the provider never got it (FR-PY-04).</summary>
+    /// <exception cref="PaymentProviderUnavailableException">The provider is down.</exception>
+    Task<CaptureResult?> FindCaptureAsync(string idempotencyKey, CancellationToken cancellationToken);
 }

@@ -17,6 +17,9 @@ internal sealed class BillingModuleApi(BillingDbContext db, TimeProvider timePro
 
     public Task<bool> HasValidPaymentMethodAsync(UserId userId, CancellationToken cancellationToken) =>
         db.PaymentMethods.AsNoTracking().AnyAsync(m => m.UserId == userId && m.IsDefault, cancellationToken);
+
+    public Task<bool> HasOpenDebtAsync(UserId userId, CancellationToken cancellationToken) =>
+        db.Payments.AsNoTracking().AnyAsync(p => p.UserId == userId && p.DebtMinor > 0, cancellationToken);
 }
 
 internal static class PricingPlans

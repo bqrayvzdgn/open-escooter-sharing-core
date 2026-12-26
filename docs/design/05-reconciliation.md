@@ -176,7 +176,7 @@ Her adım **tek PR**. Her adımın başında, dokunduğu kodun uçtan uca incele
 | 10 | Filo: araç tahsisi | Tahsis tablosu, hizmet durumu, kiralanabilirlik kuralı (batarya eşiği dahil) ve tahsis arayüzü. Henüz kimse çağırmaz |
 | 11 | Kiralama başlatmayı tahsise taşıma | Tam. Filo'nun kiralama olayı tüketicileri kalkar, araç durumu türetilir (10. adımdan buraya taşındı) ve harita kiralanabilirlik kuralına geçer |
 | 16 | Yolculuk bitirme | Mevcut bölgelerle park kontrolü, süre ve tahmini ücret, eski konumda bitişi kabul edip işaretleme, hareket hâlinde kilit reddi. Anlık konum isteme, saha görevi, vaka, güzergâh özeti ve en yakın alan yok |
-| 17 | Tahsilat | Vergi, yuvarlama, tek tahsilat (zaman aşımında durum sorgusu), borçlu sürücüyü engelleme. Fatura, ek provizyon, iade ve yöntem silme yok |
+| 17 | Tahsilat | Vergi, yuvarlama, tek tahsilat (zaman aşımında durum sorgusu), borçlu sürücüyü engelleme. Fatura, ek provizyon, iade, yöntem silme ve borcu ödeme yolu yok |
 | 20 | Simülatör ve uçtan uca test | Tek senaryo: bir yolculuk |
 
 Keycloak, sözleşme, yaş ve telefon (4, 5, 6, 19) MVP dışındadır; gerçek kullanıcıdan önce zorunludur.

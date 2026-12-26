@@ -641,13 +641,14 @@ pricing_plans    (id PK, vehicle_type_id NULL (NULL = varsayılan plan), unlock_
 customers        (user_id PK, created_at)
 payment_methods  (id PK, user_id, provider_token, brand, last4, is_default, created_at,
                   UNIQUE(user_id, provider_token), UNIQUE(user_id) WHERE is_default)
-payments         (id PK, rental_id UNIQUE, user_id, status 'authorized'|'captured'|'released'|'failed',
-                  authorized_minor NULL, captured_minor NULL, currency NULL, provider_ref NULL,
+payments         (id PK, rental_id UNIQUE, user_id, status 'authorized'|'released'|'failed'|'capture_pending'|'captured'|'capture_failed',
+                  authorized_minor NULL, amount_minor NULL, tax_minor NULL, captured_minor, debt_minor,
+                  capture_attempts, next_capture_at NULL, currency NULL, provider_ref NULL,
                   failure_reason NULL, idempotency_key UNIQUE, created_at, updated_at, xmin)
 invoices         (id PK, rental_id UNIQUE, user_id, lines jsonb, total_minor, currency, issued_at)
 ```
 4.1 `pricing_plans`, `customers`, `payment_methods`, `payments` tablolarını getirir (`captured_minor` ve `invoices` 4.6 ile). Plan seçimi: aracın tipine ait geçerli plan, yoksa varsayılan plan (`vehicle_type_id` NULL); birden çok geçerliyse en son başlayan (K28). Varsayılan plan `Billing:Seed` ayarından gelir (yalnız Development). Ödeme sağlayıcısı `FakePaymentProvider`: test token'ları `tok_visa`, `tok_mastercard`, `tok_decline`; gecikme ve hata oranı `Billing:FakeProvider`'da. Kart uçları: `POST /payment-methods {token}` (ilk kart varsayılan; aynı token tekrar gelirse mevcut kayıt 200 ile döner), `GET /payment-methods`.
-Tahsilat tutarı: `unlock_fee + ceil(dakika) × per_minute`. Tutar provizyondan büyükse fark ayrı bir tahsilat olarak çekilir. Sağlayıcıya giden her çağrıda `idempotency_key = rental_id + işlem` gönderilir.
+Tahsilat tutarı: `unlock_fee + ceil(dakika) × per_minute` (en az 1 dakika). Fiyatlar vergi dahildir; `pricing_plans.tax_rate_bps` (tohum: 2000 = %20) içindeki vergiyi verir, yarım kuruş yukarı yuvarlanır. `TripEnded` ödemeyi `capture_pending` yapar; `CaptureJob` parayı çeker (`FOR UPDATE SKIP LOCKED`, önce durum sorgusu, sonra idempotent tahsilat). Tahsilat en fazla provizyon kadardır; aşan kısım `debt_minor` olur. Kart reddederse durum `capture_failed`, tutarın tamamı borçtur ve provizyon bırakılır. Borcu olan sürücü kiralayamaz (`422 rentals.debt_outstanding`); borcu ödeme yolu MVP'de yoktur. `GET /payments/{rentalId}` sonucu gösterir. Sağlayıcıya giden her çağrıda `idempotency_key = rental_id + işlem` gönderilir. `invoices` henüz yok.
 
 ### `notifications`
 ```

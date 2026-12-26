@@ -54,6 +54,23 @@ public sealed class FakePaymentProviderTests
     }
 
     [Fact]
+    public async Task CaptureAsync_WhenTheAnswerIsLost_TheMoneyIsTakenOnceAndCanBeLookedUp()
+    {
+        var hold = await _provider.AuthorizeAsync(FakePaymentProvider.VisaToken, Amount, "r5:authorize", Ct);
+        _provider.LoseCaptureAnswers(hold.AuthorizationId!, 1);
+
+        await Should.ThrowAsync<PaymentProviderUnavailableException>(
+            () => _provider.CaptureAsync(hold.AuthorizationId!, Amount, "r5:capture", Ct));
+        var found = await _provider.FindCaptureAsync("r5:capture", Ct);
+        var repeated = await _provider.CaptureAsync(hold.AuthorizationId!, Amount, "r5:capture", Ct);
+
+        found!.Approved.ShouldBeTrue();
+        repeated.ShouldBe(found);
+        _provider.CapturesOf(hold.AuthorizationId!).ShouldBe(1);
+        _provider.IsHeld(hold.AuthorizationId!).ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task DescribeCardAsync_WhenTokenIsUnknown_ReturnsNull()
     {
         // Act

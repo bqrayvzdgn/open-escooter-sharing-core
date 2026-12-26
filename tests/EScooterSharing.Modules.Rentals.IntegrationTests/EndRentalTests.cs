@@ -211,10 +211,50 @@ public sealed class EndRentalTests(RentalsApiFixture fixture) : IAsyncLifetime
         (await fixture.GetVehicleAsync(ride.VehicleId, Ct))!.IsAvailable.ShouldBeTrue();
     }
 
-    private async Task<Ride> StartRideAsync()
+    [Fact]
+    public async Task End_TheRideIsChargedToTheCard()
+    {
+        // Arrange
+        var ride = await StartRideAsync();
+
+        // Act
+        await ride.Rider.EndAsync(ride.RentalId, Ct);
+        await PublishAsync(Ack(ride, await LockCommandIdAsync(ride.RentalId)));
+
+        // Assert: the whole way through TripEnded, Billing and the capture job
+        await Eventually.UntilAsync(
+            _ => ride.Rider.Http.GetStringAsync(new Uri($"/payments/{ride.RentalId}", UriKind.Relative), Ct),
+            body => body.Contains("\"status\":\"captured\"", StringComparison.Ordinal),
+            Ct,
+            because: "the ride should be charged");
+    }
+
+    [Fact]
+    public async Task Start_WhenAnEarlierRideIsNotPaidFor_ReturnsUnprocessable()
+    {
+        // Arrange
+        var ride = await StartRideAsync(TestCards.CaptureDeclined);
+        await ride.Rider.EndAsync(ride.RentalId, Ct);
+        await PublishAsync(Ack(ride, await LockCommandIdAsync(ride.RentalId)));
+        await Eventually.UntilAsync(
+            _ => ride.Rider.Http.GetStringAsync(new Uri($"/payments/{ride.RentalId}", UriKind.Relative), Ct),
+            body => body.Contains("\"status\":\"capture_failed\"", StringComparison.Ordinal),
+            Ct,
+            because: "the capture should be refused");
+        var nextVehicle = await fixture.TakeVehicleAsync(RentalsApiFixture.StartAllowed, Ct);
+
+        // Act
+        var response = await ride.Rider.RentAsync(nextVehicle, Guid.NewGuid().ToString(), Ct);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await response.ProblemTypeAsync(Ct)).ShouldBe("rentals.debt_outstanding");
+    }
+
+    private async Task<Ride> StartRideAsync(string card = TestCards.Visa)
     {
         var vehicleId = await fixture.TakeVehicleAsync(RentalsApiFixture.StartAllowed, Ct);
-        var rider = await fixture.NewRiderAsync(TestCards.Visa, Ct);
+        var rider = await fixture.NewRiderAsync(card, Ct);
         var response = await rider.RentAsync(vehicleId, Guid.NewGuid().ToString(), Ct);
         var rentalId = (await response.Content.ReadFromJsonAsync<RentalDto>(Ct))!.Id;
         await rider.WaitForStatusAsync(rentalId, "unlock_pending", Ct);

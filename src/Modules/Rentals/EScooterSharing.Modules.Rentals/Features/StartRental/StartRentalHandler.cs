@@ -95,6 +95,11 @@ internal sealed partial class StartRentalHandler(
             return RentalErrors.PaymentMethodRequired;
         }
 
+        if (await billing.HasOpenDebtAsync(userId, cancellationToken))
+        {
+            return RentalErrors.DebtOutstanding;
+        }
+
         return await InsertAsync(userId, key, requestHash, vehicleId, quote, cancellationToken);
     }
 

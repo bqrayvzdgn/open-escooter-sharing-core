@@ -23,4 +23,8 @@ internal sealed class BillingSeedOptions
 
     [Range(1, 1_000_000)]
     public long PreAuthorizationMinor { get; set; }
+
+    /// <summary>The tax included in the prices, in basis points: 2000 = 20 %.</summary>
+    [Range(0, 10_000)]
+    public int TaxRateBps { get; set; } = 2000;
 }
