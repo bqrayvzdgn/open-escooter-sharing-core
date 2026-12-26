@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- A development tool: one web page to drive a ride and watch what the system does about it. It is not part of the
+       product and must never be deployed next to real riders (it holds the broker's admin password). -->
+  <PropertyGroup>
+    <UserSecretsId>escootersharing-flow-viewer</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MassTransit.RabbitMQ" />
+    <PackageReference Include="MQTTnet" />
+  </ItemGroup>
+
+  <!-- Only the published contracts: the tool sees what any other subscriber could see, never a module's insides. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\BuildingBlocks\EScooterSharing.BuildingBlocks.Contracts\EScooterSharing.BuildingBlocks.Contracts.csproj" />
+    <ProjectReference Include="..\..\Modules\Identity\EScooterSharing.Modules.Identity.Contracts\EScooterSharing.Modules.Identity.Contracts.csproj" />
+    <ProjectReference Include="..\..\Modules\Fleet\EScooterSharing.Modules.Fleet.Contracts\EScooterSharing.Modules.Fleet.Contracts.csproj" />
+    <ProjectReference Include="..\..\Modules\Rentals\EScooterSharing.Modules.Rentals.Contracts\EScooterSharing.Modules.Rentals.Contracts.csproj" />
+    <ProjectReference Include="..\..\Modules\Billing\EScooterSharing.Modules.Billing.Contracts\EScooterSharing.Modules.Billing.Contracts.csproj" />
+    <ProjectReference Include="..\..\Services\EScooterSharing.Telemetry.Contracts\EScooterSharing.Telemetry.Contracts.csproj" />
+  </ItemGroup>
+
+  <!-- The map draws the same zone file the Zones module seeds, linked rather than copied so they cannot drift. -->
+  <ItemGroup>
+    <Content Include="..\..\Modules\Zones\EScooterSharing.Modules.Zones\Seeding\kadikoy-geofencing-zones.json"
+             Link="zones.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

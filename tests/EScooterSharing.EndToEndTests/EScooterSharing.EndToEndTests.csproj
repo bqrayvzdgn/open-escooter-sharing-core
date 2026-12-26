@@ -14,6 +14,7 @@
     <ProjectReference Include="..\..\src\Bootstrapper\EScooterSharing.Api\EScooterSharing.Api.csproj" Aliases="api" />
     <ProjectReference Include="..\..\src\Services\EScooterSharing.Telemetry\EScooterSharing.Telemetry.csproj" />
     <ProjectReference Include="..\..\src\Tools\EScooterSharing.Simulator\EScooterSharing.Simulator.csproj" Aliases="simulator" />
+    <ProjectReference Include="..\..\src\Tools\EScooterSharing.FlowViewer\EScooterSharing.FlowViewer.csproj" Aliases="viewer" />
     <ProjectReference Include="..\EScooterSharing.TestInfrastructure\EScooterSharing.TestInfrastructure.csproj" />
   </ItemGroup>
 

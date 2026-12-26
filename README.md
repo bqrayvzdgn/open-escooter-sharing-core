@@ -80,6 +80,14 @@ The script signs a rider up, rents a simulated scooter, rides it for a few secon
 charge. The same ride runs as a test in `tests/EScooterSharing.EndToEndTests`. There is no way to pay off a debt yet:
 with the seeded prices a ride longer than 25 minutes leaves one, and that rider cannot rent again.
 
+### Watch a ride in the browser
+
+With the `demo` profile running, open <http://localhost:8090>. The **flow viewer** drives a ride step by step (or all at
+once) and shows what happens behind each step: the HTTP calls, the integration events on RabbitMQ, the MQTT messages
+between the cloud and the scooter, and the scooter on a map with the geofencing zones. A `tok_decline` card shows the
+failing payment. It is a development tool: it holds the broker's admin password, listens on localhost only and refuses
+to start in production.
+
 ## Hard problems solved (and tested)
 
 - Two people renting the same scooter at the same time

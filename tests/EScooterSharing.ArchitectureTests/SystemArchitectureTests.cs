@@ -75,6 +75,16 @@ public sealed class SystemArchitectureTests
             .ShouldBeEmpty();
 
     [Fact]
+    public void FlowViewer_References_OnlyContracts() =>
+        ArchitectureRules.ReferencesOnly(
+                SystemAssemblies.FlowViewer,
+                SystemAssemblies.ModuleContracts.Select(a => a.GetName().Name!)
+                    .Append(SystemAssemblies.TelemetryContractsName)
+                    .Append(SystemAssemblies.BuildingBlocksContractsName)
+                    .ToHashSet(StringComparer.Ordinal))
+            .ShouldBeEmpty();
+
+    [Fact]
     public void TelemetryContracts_References_OnlyOtherContracts() =>
         ArchitectureRules.ContractsReferenceOnlyContracts(SystemAssemblies.TelemetryContracts).ShouldBeEmpty();
 

@@ -25,6 +25,9 @@ internal static class SystemAssemblies
     /// <summary>The scooter simulator; loaded by name like the Telemetry service.</summary>
     public static Assembly Simulator => Assembly.Load("EScooterSharing.Simulator");
 
+    /// <summary>The development tool that watches a ride; loaded by name like the other hosts.</summary>
+    public static Assembly FlowViewer => Assembly.Load("EScooterSharing.FlowViewer");
+
     public const string BuildingBlocksContractsName = "EScooterSharing.BuildingBlocks.Contracts";
 
     public static IEnumerable<Assembly> BuildingBlocks =>

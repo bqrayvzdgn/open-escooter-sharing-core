@@ -12,6 +12,8 @@
     <ProjectReference Include="..\..\src\Services\EScooterSharing.Telemetry\EScooterSharing.Telemetry.csproj" Aliases="telemetry" />
     <!-- The simulator is a separate host too (a stand-in for device firmware); same alias reason. -->
     <ProjectReference Include="..\..\src\Tools\EScooterSharing.Simulator\EScooterSharing.Simulator.csproj" Aliases="simulator" />
+    <!-- The flow viewer, a development tool; same alias reason. -->
+    <ProjectReference Include="..\..\src\Tools\EScooterSharing.FlowViewer\EScooterSharing.FlowViewer.csproj" Aliases="viewer" />
     <!-- Deliberately broken sample modules: prove each rule actually fails on a violation. -->
     <ProjectReference Include="..\ArchitectureFixtures\EScooterSharing.Modules.Alpha\EScooterSharing.Modules.Alpha.csproj" />
     <ProjectReference Include="..\ArchitectureFixtures\EScooterSharing.Modules.Beta\EScooterSharing.Modules.Beta.csproj" />
