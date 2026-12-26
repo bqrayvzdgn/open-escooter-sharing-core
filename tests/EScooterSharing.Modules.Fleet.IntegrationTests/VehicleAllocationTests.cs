@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using EScooterSharing.BuildingBlocks.Contracts;
 using EScooterSharing.Modules.Fleet.Contracts;
+using EScooterSharing.Modules.Fleet.Domain;
 using EScooterSharing.Modules.Fleet.Infrastructure;
 using EScooterSharing.Modules.Fleet.Seeding;
 using EScooterSharing.TestInfrastructure;
@@ -150,6 +151,52 @@ public sealed class VehicleAllocationTests(FleetApiFixture fixture) : IAsyncLife
     }
 
     [Fact]
+    public async Task Allocation_MovesTheVehicleThroughItsStatesAndRecordsThem()
+    {
+        // Arrange
+        var vehicleId = await RentableVehicleAsync();
+        var rental = NewRental();
+
+        // Act: a whole ride, then a request that is given up before the trip
+        await InTransactionAsync((api, tx) => api.AllocateAsync(vehicleId, rental, tx, Ct));
+        await InTransactionAsync((api, tx) => api.StartTripAsync(vehicleId, rental, tx, Ct));
+        await InTransactionAsync((api, tx) => api.StartTripAsync(vehicleId, rental, tx, Ct));
+        await ReleaseAsync(vehicleId, rental);
+        await ReleaseAsync(vehicleId, rental);
+        var second = NewRental();
+        await InTransactionAsync((api, tx) => api.AllocateAsync(vehicleId, second, tx, Ct));
+        await ReleaseAsync(vehicleId, second);
+
+        // Assert: each step once, naming the rental that caused it
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var history = await scope.ServiceProvider.GetRequiredService<FleetDbContext>().Set<VehicleStateTransition>()
+            .AsNoTracking()
+            .Where(t => t.VehicleId == vehicleId && t.CorrelationId != null)
+            .OrderBy(t => t.OccurredAt)
+            .Select(t => new { t.EventType, t.CorrelationId })
+            .ToListAsync(Ct);
+        history.Select(t => t.EventType).ShouldBe(
+        [
+            VehicleEventType.ReservationStart, VehicleEventType.TripStart, VehicleEventType.TripEnd,
+            VehicleEventType.ReservationStart, VehicleEventType.ReservationCancel,
+        ]);
+        history.Select(t => t.CorrelationId).ShouldBe([rental.Id, rental.Id, rental.Id, second.Id, second.Id]);
+    }
+
+    [Fact]
+    public async Task Allocate_WhenCallerRollsBack_LeavesTheVehicleAvailable()
+    {
+        var vehicleId = await RentableVehicleAsync();
+
+        await InTransactionAsync((api, tx) => api.AllocateAsync(vehicleId, NewRental(), tx, Ct), commit: false);
+
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var vehicle = await scope.ServiceProvider.GetRequiredService<IFleetModuleApi>().GetVehicleAsync(vehicleId, Ct);
+        vehicle!.State.ShouldBe("available");
+        vehicle.IsAvailable.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task Database_WhenASecondOpenAllocationIsInserted_RefusesIt()
     {
         // The invariant does not rest on the code above: the partial unique index enforces it.
@@ -187,8 +234,8 @@ public sealed class VehicleAllocationTests(FleetApiFixture fixture) : IAsyncLife
     private async Task<T> InTransactionAsync<T>(
         Func<IFleetAllocationApi, NpgsqlTransaction, Task<T>> work, bool commit = true)
     {
-        await using var connection = new NpgsqlConnection(fixture.PostgresConnectionString);
-        await connection.OpenAsync(Ct);
+        // A connection from the application's one data source, as another module's DbContext would hand over.
+        await using var connection = await fixture.Services.GetRequiredService<NpgsqlDataSource>().OpenConnectionAsync(Ct);
         await using var transaction = await connection.BeginTransactionAsync(Ct);
         await using var scope = fixture.Services.CreateAsyncScope();
 

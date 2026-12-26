@@ -30,6 +30,7 @@ namespace EScooterSharing.Modules.Rentals.IntegrationEventHandlers;
 internal sealed partial class DeviceCommandAcknowledgedConsumer : IdempotentConsumer<DeviceCommandAcknowledged, RentalsDbContext>
 {
     private readonly IFleetModuleApi _fleet;
+    private readonly RentalVehicleAllocation _allocation;
     private readonly TimeProvider _timeProvider;
     private readonly IOptions<RentalsOptions> _options;
     private readonly ILogger<DeviceCommandAcknowledgedConsumer> _logger;
@@ -37,12 +38,14 @@ internal sealed partial class DeviceCommandAcknowledgedConsumer : IdempotentCons
     public DeviceCommandAcknowledgedConsumer(
         RentalsDbContext dbContext,
         IFleetModuleApi fleet,
+        RentalVehicleAllocation allocation,
         TimeProvider timeProvider,
         IOptions<RentalsOptions> options,
         ILogger<DeviceCommandAcknowledgedConsumer> logger)
         : base(dbContext, timeProvider, logger)
     {
         _fleet = fleet;
+        _allocation = allocation;
         _timeProvider = timeProvider;
         _options = options;
         _logger = logger;
@@ -73,8 +76,11 @@ internal sealed partial class DeviceCommandAcknowledgedConsumer : IdempotentCons
             if (rental.FailUnlock(RentalUnlockFailureReasons.Rejected, now).IsFailure)
             {
                 LogIgnored(_logger, rental.Id.Value, rental.Status);
+                return;
             }
 
+            await DbContext.SaveChangesAsync(cancellationToken);
+            await _allocation.FollowAsync(rental, cancellationToken);
             return;
         }
 
@@ -93,6 +99,9 @@ internal sealed partial class DeviceCommandAcknowledgedConsumer : IdempotentCons
             LogIgnored(_logger, rental.Id.Value, rental.Status);
             return;
         }
+
+        await DbContext.SaveChangesAsync(cancellationToken);
+        await _allocation.FollowAsync(rental, cancellationToken);
 
         if (rental.UnlockRequestedAt is { } requestedAt)
         {

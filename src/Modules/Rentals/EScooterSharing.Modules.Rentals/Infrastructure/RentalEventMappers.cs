@@ -40,21 +40,6 @@ internal sealed class UnlockRequestedMapper : DomainEventMapper<UnlockRequestedD
     }
 }
 
-internal sealed class VehicleReservedMapper : DomainEventMapper<VehicleReservedDomainEvent>
-{
-    protected override IIntegrationEvent Map(VehicleReservedDomainEvent domainEvent)
-    {
-        ArgumentNullException.ThrowIfNull(domainEvent);
-        return new VehicleReserved
-        {
-            RentalId = domainEvent.RentalId.Value,
-            VehicleId = domainEvent.VehicleId.Value,
-            ExpiresAt = domainEvent.ExpiresAt,
-            OccurredAt = domainEvent.OccurredAt,
-        };
-    }
-}
-
 internal sealed class TripStartedMapper : DomainEventMapper<TripStartedDomainEvent>
 {
     protected override IIntegrationEvent Map(TripStartedDomainEvent domainEvent)

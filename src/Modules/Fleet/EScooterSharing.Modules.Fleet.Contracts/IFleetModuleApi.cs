@@ -11,7 +11,7 @@ public interface IFleetModuleApi
 
 /// <summary>A read of one vehicle. Not a promise: the state may change a moment later (§9.1).</summary>
 /// <param name="State">The MDS vehicle state in snake_case, e.g. <c>available</c>, <c>on_trip</c>.</param>
-/// <param name="IsAvailable">True only in the MDS <c>available</c> state: rentable right now.</param>
+/// <param name="IsAvailable">Rentable right now: not held, in service, locked, charged enough and at a known location.</param>
 /// <param name="LastLocation">Null until the device has reported a position.</param>
 /// <param name="IsLocked">The lock as the device last reported it; null until it has.</param>
 /// <param name="AccuracyM">GPS accuracy radius of <paramref name="LastLocation"/> in metres; null if unknown.</param>

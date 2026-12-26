@@ -42,7 +42,7 @@ public sealed class RentalTests
     }
 
     [Fact]
-    public void ConfirmPayment_WhenPaymentPending_SendsOneUnlockAndReservesTheVehicleUntilTheDeadline()
+    public void ConfirmPayment_WhenPaymentPending_SendsOneUnlockThatExpiresAtTheDeadline()
     {
         // Arrange
         var rental = NewRental();
@@ -62,11 +62,9 @@ public sealed class RentalTests
         command.Type.ShouldBe(DeviceCommandTypes.Unlock);
         command.Status.ShouldBe(RentalCommandStatus.Sent);
 
-        rental.DomainEvents.Count.ShouldBe(2);
-        var unlock = rental.DomainEvents.OfType<UnlockRequestedDomainEvent>().ShouldHaveSingleItem();
+        var unlock = rental.DomainEvents.ShouldHaveSingleItem().ShouldBeOfType<UnlockRequestedDomainEvent>();
         unlock.CommandId.ShouldBe(command.CommandId);
         unlock.ExpiresAt.ShouldBe(now + UnlockTimeout);
-        rental.DomainEvents.OfType<VehicleReservedDomainEvent>().ShouldHaveSingleItem().ExpiresAt.ShouldBe(now + UnlockTimeout);
     }
 
     [Fact]

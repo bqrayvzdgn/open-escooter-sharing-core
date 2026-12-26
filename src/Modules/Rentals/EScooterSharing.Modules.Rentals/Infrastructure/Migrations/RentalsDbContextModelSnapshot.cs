@@ -218,11 +218,6 @@ namespace EScooterSharing.Modules.Rentals.Infrastructure.Migrations
                         .HasDatabaseName("ux_rentals_open_user")
                         .HasFilter("status IN ('payment_pending', 'reserved', 'unlock_pending', 'active', 'ending')");
 
-                    b.HasIndex("VehicleId")
-                        .IsUnique()
-                        .HasDatabaseName("ux_rentals_open_vehicle")
-                        .HasFilter("status IN ('payment_pending', 'reserved', 'unlock_pending', 'active', 'ending')");
-
                     b.ToTable("rentals", "rentals");
                 });
 

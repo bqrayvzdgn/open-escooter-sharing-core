@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using EScooterSharing.BuildingBlocks.Domain;
@@ -22,12 +23,13 @@ internal sealed record StartRentalResult(RentalResponse Rental, bool Replayed);
 
 /// <summary>
 /// <c>POST /rentals</c> (ARCHITECTURE.md §8.2, §9.1). The checks against Fleet, Zones and Billing give the rider a
-/// clear early answer; the guarantee that a vehicle is never rented twice comes from the database (K6): the INSERT
-/// itself either wins or fails on a partial unique index.
+/// clear early answer; the guarantee that a vehicle is never rented twice comes from Fleet's allocation,
+/// written in the same transaction as the rental (ADR-006).
 /// </summary>
 internal sealed partial class StartRentalHandler(
     RentalsDbContext db,
     IFleetModuleApi fleet,
+    IFleetAllocationApi allocations,
     IZonesModuleApi zones,
     IBillingModuleApi billing,
     TimeProvider timeProvider,
@@ -68,7 +70,8 @@ internal sealed partial class StartRentalHandler(
             return RentalErrors.VehicleNotFound;
         }
 
-        if (!vehicle.IsAvailable || vehicle.LastLocation is not { } location)
+        // Whether it is free and fit to ride is decided by the allocation, under a lock; asking here would only guess.
+        if (vehicle.LastLocation is not { } location)
         {
             return RentalErrors.VehicleNotAvailable;
         }
@@ -96,9 +99,11 @@ internal sealed partial class StartRentalHandler(
     }
 
     /// <summary>
-    /// The key row and the rental go in one transaction. A second request with the same key waits on the key's
-    /// primary key until the first commits and then fails; one for the same vehicle or user waits on the partial
-    /// unique index the same way. Either failure is turned into the right answer below.
+    /// The key row, the rental and the vehicle's allocation go in one transaction. A second request with the same key
+    /// waits on the key's primary key until the first commits and then fails; one by the same user waits on the partial
+    /// unique index the same way; one for the same vehicle waits on the vehicle's row lock in Fleet (ADR-006). The
+    /// rental is inserted before the vehicle is asked for, so that a repeated request gets the stored answer and not
+    /// "already rented".
     /// </summary>
     private async Task<Result<StartRentalResult>> InsertAsync(
         UserId userId, string key, string requestHash, VehicleId vehicleId, PriceQuote quote, CancellationToken cancellationToken)
@@ -107,6 +112,7 @@ internal sealed partial class StartRentalHandler(
         var rental = Rental.Request(userId, vehicleId, quote, now);
         var response = RentalResponse.From(rental);
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.IdempotencyKeys.Add(new IdempotencyKey(userId, key, requestHash, StatusCodes202, JsonSerializer.Serialize(response, StoredJson), now));
         db.Rentals.Add(rental);
 
@@ -116,6 +122,8 @@ internal sealed partial class StartRentalHandler(
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } unique)
         {
+            // The transaction is aborted after a failed statement; end it before reading again.
+            await transaction.RollbackAsync(cancellationToken);
             db.ChangeTracker.Clear();
 
             // Whatever index fired first, a stored answer for this key means it was the same request twice.
@@ -124,14 +132,28 @@ internal sealed partial class StartRentalHandler(
                 return replay;
             }
 
-            LogRaceLost(logger, vehicleId.Value, unique.ConstraintName);
-            return unique.ConstraintName switch
+            return unique.ConstraintName == RentalConfiguration.OpenUserIndexName
+                ? RentalErrors.UserHasOpenRental
+                : throw new InvalidOperationException($"Unexpected unique violation on '{unique.ConstraintName}'.", ex);
+        }
+
+        var allocated = await allocations.AllocateAsync(
+            vehicleId, AllocationOwner.Rental(rental.Id.Value), transaction.GetDbTransaction(), cancellationToken);
+        if (allocated != AllocationResult.Allocated)
+        {
+            // Nothing of this request survives: rental, key and outbox message roll back together.
+            await transaction.RollbackAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+            LogRefused(logger, vehicleId.Value, allocated);
+            return allocated switch
             {
-                RentalConfiguration.OpenVehicleIndexName => RentalErrors.VehicleAlreadyRented,
-                RentalConfiguration.OpenUserIndexName => RentalErrors.UserHasOpenRental,
-                _ => throw new InvalidOperationException($"Unexpected unique violation on '{unique.ConstraintName}'.", ex),
+                AllocationResult.HeldByAnother => RentalErrors.VehicleAlreadyRented,
+                AllocationResult.VehicleNotFound => RentalErrors.VehicleNotFound,
+                _ => RentalErrors.VehicleNotAvailable,
             };
         }
+
+        await transaction.CommitAsync(cancellationToken);
 
         LogRequested(logger, rental.Id.Value, vehicleId.Value);
         return new StartRentalResult(response, Replayed: false);
@@ -165,6 +187,6 @@ internal sealed partial class StartRentalHandler(
     [LoggerMessage(Level = LogLevel.Information, Message = "Rental {RentalId} requested for vehicle {VehicleId}")]
     private static partial void LogRequested(ILogger logger, Guid rentalId, Guid vehicleId);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Rental request for vehicle {VehicleId} lost the race ({Constraint})")]
-    private static partial void LogRaceLost(ILogger logger, Guid vehicleId, string? constraint);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Rental request for vehicle {VehicleId} refused: {Result}")]
+    private static partial void LogRefused(ILogger logger, Guid vehicleId, AllocationResult result);
 }

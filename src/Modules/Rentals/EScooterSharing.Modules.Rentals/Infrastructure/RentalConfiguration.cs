@@ -8,7 +8,6 @@ namespace EScooterSharing.Modules.Rentals.Infrastructure;
 
 internal sealed class RentalConfiguration : IEntityTypeConfiguration<Rental>
 {
-    public const string OpenVehicleIndexName = "ux_rentals_open_vehicle";
     public const string OpenUserIndexName = "ux_rentals_open_user";
     public const string UnlockDeadlineIndexName = "ix_rentals_unlock_deadline";
 
@@ -31,7 +30,6 @@ internal sealed class RentalConfiguration : IEntityTypeConfiguration<Rental>
 
         // The race arbiter of §9.1 (K6): two INSERTs for the same vehicle (or the same user) while one is open —
         // PostgreSQL lets exactly one through and fails the other with 23505, whatever the code above did.
-        builder.HasIndex(r => r.VehicleId).IsUnique().HasFilter(OpenStatusFilter).HasDatabaseName(OpenVehicleIndexName);
         builder.HasIndex(r => r.UserId).IsUnique().HasFilter(OpenStatusFilter).HasDatabaseName(OpenUserIndexName);
 
         // 4.3's sweeper looks only at rentals waiting for an unlock ack.

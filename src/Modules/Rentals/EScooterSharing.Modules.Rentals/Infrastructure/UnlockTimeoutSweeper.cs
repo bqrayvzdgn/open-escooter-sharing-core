@@ -22,6 +22,7 @@ namespace EScooterSharing.Modules.Rentals.Infrastructure;
 /// </remarks>
 internal sealed partial class UnlockTimeoutSweeper(
     RentalsDbContext dbContext,
+    RentalVehicleAllocation allocation,
     IOptions<RentalsOptions> options,
     ILogger<UnlockTimeoutSweeper> logger)
 {
@@ -51,6 +52,10 @@ internal sealed partial class UnlockTimeoutSweeper(
         try
         {
             await dbContext.SaveChangesAsync(cancellationToken);
+            foreach (var rental in rentals)
+            {
+                await allocation.FollowAsync(rental, cancellationToken);
+            }
         }
         catch (DbUpdateConcurrencyException)
         {

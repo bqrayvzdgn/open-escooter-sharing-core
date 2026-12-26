@@ -93,6 +93,24 @@ public sealed class RentalsApiFixture : WebApplicationFactory<Program>, IAsyncLi
             because: "Fleet should record the position");
     }
 
+    /// <summary>Fleet's allocation rows of one rental, as "phase/open" or "phase/released".</summary>
+    public async Task<List<string>> AllocationsOfAsync(Guid rentalId, CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(PostgresConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            "SELECT phase || CASE WHEN released_at IS NULL THEN '/open' ELSE '/released' END FROM fleet.vehicle_allocations WHERE owner_id = @id", connection);
+        command.Parameters.AddWithValue("id", rentalId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var rows = new List<string>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            rows.Add(reader.GetString(0));
+        }
+
+        return rows;
+    }
+
     public async Task<VehicleSnapshot?> GetVehicleAsync(Guid vehicleId, CancellationToken cancellationToken)
     {
         await using var scope = Services.CreateAsyncScope();

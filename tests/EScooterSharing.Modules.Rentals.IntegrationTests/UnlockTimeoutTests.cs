@@ -50,6 +50,7 @@ public sealed class UnlockTimeoutTests(RentalsApiFixture fixture) : IAsyncLifeti
         var rental = await pending.Rider.WaitForStatusAsync(pending.RentalId, "unlock_failed", Ct);
         rental.FailureReason.ShouldBe(RentalUnlockFailureReasons.Timeout);
         await WaitForVehicleStateAsync(pending.VehicleId, "available");
+        (await fixture.AllocationsOfAsync(pending.RentalId, Ct)).ShouldBe(["reserved/released"]);
         await Eventually.UntilAsync(_ => PaymentStatusAsync(pending.RentalId), s => s == "released", Ct, because: "Billing should release the hold");
         (await fixture.OutboxForAsync<RentalUnlockFailed>(pending.RentalId, Ct)).ShouldHaveSingleItem();
     }
@@ -81,6 +82,7 @@ public sealed class UnlockTimeoutTests(RentalsApiFixture fixture) : IAsyncLifeti
         var rental = await pending.Rider.WaitForStatusAsync(pending.RentalId, "active", Ct);
         rental.StartedAt.ShouldNotBeNull();
         await WaitForVehicleStateAsync(pending.VehicleId, "on_trip");
+        (await fixture.AllocationsOfAsync(pending.RentalId, Ct)).ShouldBe(["on_trip/open"]);
         var tripStarted = (await fixture.OutboxForAsync<TripStarted>(pending.RentalId, Ct)).ShouldHaveSingleItem();
         tripStarted.Payload.ShouldContain(RentalsApiFixture.StartAllowed.Lat.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
@@ -118,6 +120,7 @@ public sealed class UnlockTimeoutTests(RentalsApiFixture fixture) : IAsyncLifeti
         var rental = await pending.Rider.WaitForStatusAsync(pending.RentalId, "unlock_failed", Ct);
         rental.FailureReason.ShouldBe(RentalUnlockFailureReasons.Rejected);
         await WaitForVehicleStateAsync(pending.VehicleId, "available");
+        (await fixture.AllocationsOfAsync(pending.RentalId, Ct)).ShouldBe(["reserved/released"]);
         (await fixture.OutboxForAsync<TripStarted>(pending.RentalId, Ct)).ShouldBeEmpty();
     }
 

@@ -55,9 +55,10 @@ public sealed class StartRentalTests(RentalsApiFixture fixture) : IAsyncLifetime
             command.RootElement.GetProperty("correlationId").GetGuid().ShouldBe(accepted.Id);
             command.RootElement.GetProperty("vehicleId").GetGuid().ShouldBe(vehicleId);
         }
-        (await fixture.OutboxForAsync<VehicleReserved>(accepted.Id, Ct)).ShouldHaveSingleItem();
 
-        await Eventually.UntilAsync(_ => fixture.GetVehicleAsync(vehicleId, Ct), v => v?.State == "reserved", Ct, because: "Fleet should reserve the vehicle");
+        // The vehicle was allocated in the same transaction as the rental: nothing to wait for.
+        (await fixture.AllocationsOfAsync(accepted.Id, Ct)).ShouldBe(["reserved/open"]);
+        (await fixture.GetVehicleAsync(vehicleId, Ct))!.State.ShouldBe("reserved");
     }
 
     [Fact]
@@ -94,6 +95,7 @@ public sealed class StartRentalTests(RentalsApiFixture fixture) : IAsyncLifetime
         cancelled.FailureReason.ShouldBe(PaymentFailureReasons.Declined);
         (await fixture.OutboxForAsync<DeviceCommandRequested>(id, Ct)).ShouldBeEmpty();
         (await fixture.GetVehicleAsync(vehicleId, Ct))!.State.ShouldBe("available");
+        (await fixture.AllocationsOfAsync(id, Ct)).ShouldBe(["reserved/released"]);
     }
 
     [Fact]

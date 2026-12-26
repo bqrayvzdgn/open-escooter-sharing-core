@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using EScooterSharing.BuildingBlocks.Infrastructure.Persistence;
 using EScooterSharing.Modules.Fleet.Contracts;
@@ -10,53 +11,46 @@ namespace EScooterSharing.Modules.Fleet;
 
 /// <summary>
 /// <see cref="IFleetAllocationApi"/> on <c>fleet.vehicle_allocations</c>. Every write goes into the caller's
-/// transaction; nothing here commits.
+/// transaction; nothing here commits. The vehicle's MDS state follows the allocation in the same write, so the two
+/// cannot drift apart: <c>reserved</c>, <c>on_trip</c> and back to <c>available</c>, each in the state history and
+/// announced by <c>VehicleStateChanged</c>.
 /// </summary>
-internal sealed class FleetAllocationApi(FleetDbContext db, IOptions<FleetRentabilityOptions> options, TimeProvider timeProvider)
+internal sealed partial class FleetAllocationApi(
+    FleetDbContext db,
+    IOptions<FleetRentabilityOptions> options,
+    TimeProvider timeProvider,
+    ILogger<FleetAllocationApi> logger)
     : IFleetAllocationApi
 {
+    private const string Source = "allocation";
+
     public async Task<AllocationResult> AllocateAsync(
         VehicleId vehicleId, AllocationOwner owner, DbTransaction transaction, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(owner);
         await db.JoinTransactionAsync(transaction, cancellationToken);
 
-        // FOR UPDATE: whoever else wants this vehicle (another rider, a position report) waits until the caller's
-        // transaction ends, so what is checked here is still true when the allocation commits. Under PostgreSQL's
-        // default READ COMMITTED, the queries after the lock see what the previous holder of the lock committed.
-        //
-        // Only plain columns are read back: this is the caller's connection, and the caller has not set it up for
-        // PostGIS types, so loading the whole vehicle (with its position) would fail.
-        var vehicle = (await db.Vehicles
-                .FromSql($"SELECT *, xmin FROM fleet.vehicles WHERE id = {vehicleId.Value} FOR UPDATE")
-                .Select(v => new VehicleReadiness(v.ServiceStatus, v.IsLocked, v.BatteryPct, v.LastLocation != null))
-                .ToListAsync(cancellationToken))
-            .SingleOrDefault();
+        var vehicle = await LockVehicleAsync(vehicleId, cancellationToken);
         if (vehicle is null)
         {
             return AllocationResult.VehicleNotFound;
         }
 
-        var holder = await db.VehicleAllocations.AsNoTracking()
-            .SingleOrDefaultAsync(a => a.VehicleId == vehicleId && a.ReleasedAt == null, cancellationToken);
+        var holder = await OpenAllocationAsync(vehicleId, cancellationToken);
         if (holder is not null)
         {
-            return holder.OwnerKind == owner.Kind && holder.OwnerId == owner.Id
-                ? AllocationResult.AlreadyHeld
-                : AllocationResult.HeldByAnother;
+            return holder.IsHeldBy(owner) ? AllocationResult.AlreadyHeld : AllocationResult.HeldByAnother;
         }
 
-        if (!Rentability.IsRentable(vehicle, isAllocated: false, options.Value.MinBatteryPct))
+        var now = timeProvider.GetUtcNow();
+        if (!Rentability.IsRentable(VehicleReadiness.Of(vehicle), isAllocated: false, options.Value.MinBatteryPct)
+            || vehicle.Apply(VehicleEventType.ReservationStart, now, Source, owner.Id).IsFailure)
         {
             return AllocationResult.NotRentable;
         }
 
-        var allocation = VehicleAllocation.Create(vehicleId, owner, timeProvider.GetUtcNow());
-        db.VehicleAllocations.Add(allocation);
-        await db.SaveChangesAsync(cancellationToken);
-
-        // Not kept tracked: the caller may still roll back, and a tracked copy would then claim a row that never was.
-        db.Entry(allocation).State = EntityState.Detached;
+        db.VehicleAllocations.Add(VehicleAllocation.Create(vehicleId, owner, now));
+        await SaveAsync(cancellationToken);
         return AllocationResult.Allocated;
     }
 
@@ -66,9 +60,22 @@ internal sealed class FleetAllocationApi(FleetDbContext db, IOptions<FleetRentab
         ArgumentNullException.ThrowIfNull(owner);
         await db.JoinTransactionAsync(transaction, cancellationToken);
 
-        var updated = await OpenAllocationOf(vehicleId, owner)
-            .ExecuteUpdateAsync(set => set.SetProperty(a => a.Phase, AllocationPhase.OnTrip), cancellationToken);
-        return updated > 0;
+        var vehicle = await LockVehicleAsync(vehicleId, cancellationToken);
+        var allocation = await OpenAllocationAsync(vehicleId, cancellationToken);
+        if (vehicle is null || allocation is null || !allocation.IsHeldBy(owner))
+        {
+            return false;
+        }
+
+        if (allocation.Phase == AllocationPhase.OnTrip)
+        {
+            return true;
+        }
+
+        allocation.StartTrip();
+        Move(vehicle, VehicleEventType.TripStart, timeProvider.GetUtcNow(), owner);
+        await SaveAsync(cancellationToken);
+        return true;
     }
 
     public async Task ReleaseAsync(
@@ -77,12 +84,55 @@ internal sealed class FleetAllocationApi(FleetDbContext db, IOptions<FleetRentab
         ArgumentNullException.ThrowIfNull(owner);
         await db.JoinTransactionAsync(transaction, cancellationToken);
 
-        DateTimeOffset? now = timeProvider.GetUtcNow();
-        await OpenAllocationOf(vehicleId, owner)
-            .ExecuteUpdateAsync(set => set.SetProperty(a => a.ReleasedAt, now), cancellationToken);
+        var vehicle = await LockVehicleAsync(vehicleId, cancellationToken);
+        var allocation = await OpenAllocationAsync(vehicleId, cancellationToken);
+        if (vehicle is null || allocation is null || !allocation.IsHeldBy(owner))
+        {
+            return;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var eventType = allocation.Phase == AllocationPhase.OnTrip ? VehicleEventType.TripEnd : VehicleEventType.ReservationCancel;
+        allocation.Release(now);
+        Move(vehicle, eventType, now, owner);
+        await SaveAsync(cancellationToken);
     }
 
-    private IQueryable<VehicleAllocation> OpenAllocationOf(VehicleId vehicleId, AllocationOwner owner) =>
-        db.VehicleAllocations.Where(a =>
-            a.VehicleId == vehicleId && a.OwnerKind == owner.Kind && a.OwnerId == owner.Id && a.ReleasedAt == null);
+    /// <summary>
+    /// <c>FOR UPDATE</c>: whoever else wants this vehicle (another rider, a position report) waits until the caller's
+    /// transaction ends, so what is checked here is still true when it commits. Under PostgreSQL's default
+    /// READ COMMITTED, the queries after the lock see what the previous holder of the lock committed. Every command
+    /// takes this lock first, so two of them cannot deadlock on one vehicle.
+    /// </summary>
+    private async Task<Vehicle?> LockVehicleAsync(VehicleId vehicleId, CancellationToken cancellationToken) =>
+        (await db.Vehicles
+            .FromSql($"SELECT *, xmin FROM fleet.vehicles WHERE id = {vehicleId.Value} FOR UPDATE")
+            .ToListAsync(cancellationToken))
+        .SingleOrDefault();
+
+    private Task<VehicleAllocation?> OpenAllocationAsync(VehicleId vehicleId, CancellationToken cancellationToken) =>
+        db.VehicleAllocations.SingleOrDefaultAsync(a => a.VehicleId == vehicleId && a.ReleasedAt == null, cancellationToken);
+
+    /// <summary>
+    /// The allocation is the truth and must be written even if the state machine has no such step (a vehicle that lost
+    /// its connection, say): the refusal is logged and the state stays.
+    /// </summary>
+    private void Move(Vehicle vehicle, VehicleEventType eventType, DateTimeOffset at, AllocationOwner owner)
+    {
+        if (vehicle.Apply(eventType, at, Source, owner.Id).IsFailure)
+        {
+            LogRefused(logger, vehicle.Id.Value, vehicle.State, eventType);
+        }
+    }
+
+    private async Task SaveAsync(CancellationToken cancellationToken)
+    {
+        await db.SaveChangesAsync(cancellationToken);
+
+        // Nothing stays tracked: the caller may still roll back, and a tracked copy would then claim what never was.
+        db.ChangeTracker.Clear();
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Vehicle {VehicleId} is {State}; {EventType} changes its allocation but not its state")]
+    private static partial void LogRefused(ILogger logger, Guid vehicleId, VehicleState state, VehicleEventType eventType);
 }
