@@ -15,6 +15,10 @@ internal sealed class CommandOptions
     [Range(0, 20)]
     public int MaxResends { get; set; } = 3;
 
+    /// <summary>Wait this long before asking a scooter that refused to lock because it was moving.</summary>
+    [Range(typeof(TimeSpan), "00:00:00.050", "00:05:00")]
+    public TimeSpan MovingRetryInterval { get; set; } = TimeSpan.FromSeconds(5);
+
     /// <summary>How often the dispatcher looks for commands to publish, resend or expire.</summary>
     [Range(typeof(TimeSpan), "00:00:00.010", "00:00:10")]
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromMilliseconds(200);

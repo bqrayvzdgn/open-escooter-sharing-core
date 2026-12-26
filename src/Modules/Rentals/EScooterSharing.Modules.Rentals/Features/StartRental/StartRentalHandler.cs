@@ -110,7 +110,7 @@ internal sealed partial class StartRentalHandler(
     {
         var now = timeProvider.GetUtcNow();
         var rental = Rental.Request(userId, vehicleId, quote, now);
-        var response = RentalResponse.From(rental);
+        var response = RentalResponse.From(rental, now);
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.IdempotencyKeys.Add(new IdempotencyKey(userId, key, requestHash, StatusCodes202, JsonSerializer.Serialize(response, StoredJson), now));

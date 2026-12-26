@@ -32,6 +32,9 @@ internal sealed class Rider(HttpClient http, Guid userId)
     public async Task<RentalDto> GetRentalAsync(Guid rentalId, CancellationToken cancellationToken) =>
         (await Http.GetFromJsonAsync<RentalDto>($"/rentals/{rentalId}", cancellationToken))!;
 
+    public Task<HttpResponseMessage> EndAsync(Guid rentalId, CancellationToken cancellationToken) =>
+        Http.PostAsync(new Uri($"/rentals/{rentalId}/end", UriKind.Relative), content: null, cancellationToken);
+
     /// <summary>Polls GET /rentals/{id} until the rental reaches <paramref name="status"/>.</summary>
     public Task<RentalDto> WaitForStatusAsync(Guid rentalId, string status, CancellationToken cancellationToken) =>
         Eventually.UntilAsync(_ => GetRentalAsync(rentalId, cancellationToken), r => r.Status == status, cancellationToken, because: $"the rental should become {status}");
@@ -46,7 +49,8 @@ internal static class TestCards
     public const string Decline = "tok_decline";
 }
 
-internal sealed record RentalDto(Guid Id, Guid VehicleId, string Status, string Mode, long QuotedUnlockFeeMinor, long QuotedPerMinuteMinor, string Currency, DateTimeOffset? UnlockDeadline, string? FailureReason, DateTimeOffset? StartedAt);
+internal sealed record RentalDto(Guid Id, Guid VehicleId, string Status, string Mode, long QuotedUnlockFeeMinor, long QuotedPerMinuteMinor, string Currency, DateTimeOffset? UnlockDeadline, string? FailureReason, DateTimeOffset? StartedAt,
+    DateTimeOffset? EndedAt, long? DurationSeconds, long? EstimatedFeeMinor, bool? LocationVerified, bool? LockConfirmed);
 
 internal static class RentalsTestHelpers
 {

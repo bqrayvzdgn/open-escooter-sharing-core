@@ -143,6 +143,10 @@ namespace EScooterSharing.Modules.Rentals.Infrastructure.Migrations
                         .HasColumnName("currency")
                         .IsFixedLength();
 
+                    b.Property<DateTimeOffset?>("EndDeadline")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end_deadline");
+
                     b.Property<DateTimeOffset?>("EndedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ended_at");
@@ -151,6 +155,14 @@ namespace EScooterSharing.Modules.Rentals.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("failure_reason");
+
+                    b.Property<bool?>("LocationVerified")
+                        .HasColumnType("boolean")
+                        .HasColumnName("location_verified");
+
+                    b.Property<DateTimeOffset?>("LockConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lock_confirmed_at");
 
                     b.Property<string>("Mode")
                         .IsRequired()
@@ -208,6 +220,10 @@ namespace EScooterSharing.Modules.Rentals.Infrastructure.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_rentals");
+
+                    b.HasIndex("EndDeadline")
+                        .HasDatabaseName("ix_rentals_end_deadline")
+                        .HasFilter("status = 'ending'");
 
                     b.HasIndex("UnlockDeadline")
                         .HasDatabaseName("ix_rentals_unlock_deadline")

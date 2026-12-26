@@ -21,6 +21,12 @@ public sealed class DeviceState
     /// <summary>A scooter starts locked; <c>unlock</c> starts a trip.</summary>
     public bool Locked { get; set; } = true;
 
+    /// <summary>True while the scooter is rolling; a moving scooter refuses to lock.</summary>
+    public bool IsMoving { get; set; }
+
+    /// <summary>The rider was told the scooter cannot lock while moving, and is pulling over.</summary>
+    public bool Stopping { get; set; }
+
     /// <summary>Set by <c>set_speed_limit</c>; null means the scooter's own maximum.</summary>
     public int? MaxKph { get; set; }
 

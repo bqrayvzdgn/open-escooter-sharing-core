@@ -47,6 +47,19 @@ internal sealed partial class DeviceCommandRequestedConsumer : IdempotentConsume
             return;
         }
 
+        // A lock still waiting for this scooter (a finished ride's, a compensation) must not cut the next ride short.
+        if (message.Type == DeviceCommandTypes.Unlock)
+        {
+            var staleLocks = await DbContext.DeviceCommands
+                .Where(c => c.VehicleId == message.VehicleId && c.Type == DeviceCommandTypes.Lock
+                    && (c.Status == DeviceCommandStatus.Pending || c.Status == DeviceCommandStatus.Sent))
+                .ToListAsync(cancellationToken);
+            foreach (var stale in staleLocks)
+            {
+                stale.Withdraw();
+            }
+        }
+
         // MassTransit continues the sender's trace in this consume activity; keep it for the MQTT publish.
         DbContext.DeviceCommands.Add(DeviceCommand.Request(
             message.CommandId,

@@ -1,3 +1,4 @@
+using EScooterSharing.Telemetry.Contracts.Commands;
 using EScooterSharing.BuildingBlocks.Domain;
 
 namespace EScooterSharing.Telemetry.Commands;
@@ -122,6 +123,34 @@ internal sealed class DeviceCommand : AggregateRoot<Guid>
     /// changes nothing and raises nothing. An answer after expiry is still recorded and published, because the
     /// device may really have unlocked and Rentals must compensate (§9.2.6).
     /// </summary>
+    /// <summary>
+    /// A moving scooter's "not now" to a <c>lock</c>: keep the command open and try again after
+    /// <paramref name="retryIn"/>. These refusals do not use up resends; the command's expiry still ends them.
+    /// </summary>
+    /// <returns>False if this answer is anything else; record it with <see cref="Acknowledge"/>.</returns>
+    public bool DeferWhileMoving(string result, string? reason, DateTimeOffset now, TimeSpan retryIn)
+    {
+        if (!IsOpen || Type != DeviceCommandTypes.Lock
+            || result != DeviceCommandResults.Rejected || reason != DeviceCommandRejections.Moving)
+        {
+            return false;
+        }
+
+        Status = DeviceCommandStatus.Sent;
+        Attempts = 0;
+        NextAttemptAt = now + retryIn < ExpiresAt ? now + retryIn : ExpiresAt;
+        return true;
+    }
+
+    /// <summary>Withdraws an open command that a newer one has made wrong. Nobody is told: its sender has moved on.</summary>
+    public void Withdraw()
+    {
+        if (IsOpen)
+        {
+            Status = DeviceCommandStatus.Expired;
+        }
+    }
+
     public bool Acknowledge(string result, string? reason, DateTimeOffset deviceTs, DateTimeOffset now)
     {
         if (Status == DeviceCommandStatus.Acknowledged)

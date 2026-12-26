@@ -95,6 +95,7 @@ public sealed class TelemetryServiceFixture : WebApplicationFactory<Program>, IA
         // Short command timings so resend and expiry happen within a test's patience (production: 3 s, 200 ms).
         builder.UseSetting("Telemetry:Commands:ResendInterval", "00:00:00.300");
         builder.UseSetting("Telemetry:Commands:PollInterval", "00:00:00.050");
+        builder.UseSetting("Telemetry:Commands:MovingRetryInterval", "00:00:00.300");
 
         builder.ConfigureTestServices(services =>
         {
