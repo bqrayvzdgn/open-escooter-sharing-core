@@ -9,7 +9,7 @@ It is built as a .NET 10 modular monolith (`Identity`, `Fleet`, `Zones`, `Rental
 `Notifications`), a separate MQTT `Telemetry` service and a scooter `Simulator`.
 
 > Status: work in progress — milestone **M1 (core version)**.
-> The architecture (in Turkish) lives in [ARCHITECTURE.md](ARCHITECTURE.md); coding rules in [CLAUDE.md](CLAUDE.md).
+> The design (in Turkish) lives in [docs/design/](docs/design/01-vision.md); [ARCHITECTURE.md](ARCHITECTURE.md) is the history of the current code; coding rules in [CLAUDE.md](CLAUDE.md).
 
 ## What the core covers
 
@@ -37,12 +37,12 @@ xUnit + Shouldly + Testcontainers + Respawn + NetArchTest · Docker Compose · G
 **Planned:** PostGIS zone queries · MQTT telemetry ingestion and device commands · GBFS v3 ·
 role-based authorization + rate limiting · k6 load tests · test coverage · Kubernetes (kind) + Helm ·
 Terraform · Trivy image scanning · continuous deployment ·
-in-cluster monitoring (OTel Collector, Prometheus, Grafana, Loki, Tempo) with dashboards and alerts.
+in-cluster monitoring (OTel Collector, Prometheus, Grafana, Loki, Tempo) with dashboards and alerts · SignalR · API gateway · TimescaleDB · Kafka (ADR-025).
 
 ## What this project demonstrates
 
 Each area counts as done only when it has working code, tests and a written explanation.
-Full table (in Turkish): [ARCHITECTURE.md §1](ARCHITECTURE.md#yetkinlik-hedefleri).
+Full table (in Turkish): [docs/design/competency.md](docs/design/competency.md).
 
 | Area | How | Status |
 |---|---|---|
