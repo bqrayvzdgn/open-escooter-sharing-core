@@ -1,10 +1,10 @@
 # Open E-Scooter Sharing Core — Mimari Doküman
 
 > Elektrikli scooter paylaşımı için açık kaynak bir **çekirdek (e-scooter sharing core)**: her paylaşım operatörünün ihtiyaç duyduğu backend domain'i (araç, bölge, kiralama, ödeme, cihaz telemetrisi). Modüler monolit + ayrı bir telemetri servisi + scooter simülatörü. Uygulamalar ve gerçek sağlayıcılar bu çekirdeğin etrafına takılır (bkz. [Karar K30](#19-kararlar-ve-ödünleşimler)).
-> **TARİHÇE (2026-12-15, A1):** Bu doküman artık tasarımın doğruluk kaynağı **değildir**. Kaynak [`docs/design/`](docs/design/01-vision.md) (01 → 05; kararlar 04 §7'de ADR olarak). Burada yazılanlar, Faz A ve B adımları bitene kadar **kodun bugünkü hâlinin** açıklamasıdır. Çatışmada `docs/design/` kazanır. İçerik silinmedi; K kararları tarih olarak kalır.
-> Yol haritası: [05 §4](docs/design/05-reconciliation.md#4-yeni-yol-haritası). Yetkinlik tablosu: [docs/design/competency.md](docs/design/competency.md).
+> **TARİHÇE (2026-12-15, A1):** Bu doküman artık tasarımın doğruluk kaynağı **değildir**. Kaynak [`OESC/Tasarım/`](../Tasarım/01-vision.md) (01 → 05; kararlar 04 §7'de ADR olarak). Burada yazılanlar, Faz A ve B adımları bitene kadar **kodun bugünkü hâlinin** açıklamasıdır. Çatışmada `OESC/Tasarım/` kazanır. İçerik silinmedi; K kararları tarih olarak kalır.
+> Yol haritası: [05 §4](../Tasarım/05-reconciliation.md#4-yeni-yol-haritası). Yetkinlik tablosu: [OESC/Tasarım/competency.md](../Tasarım/competency.md).
 
-**Durum:** Tarihçe. Şu anki hedef: MVP ([05 §4](docs/design/05-reconciliation.md#4-yeni-yol-haritası)).
+**Durum:** Tarihçe. Şu anki hedef: MVP ([05 §4](../Tasarım/05-reconciliation.md#4-yeni-yol-haritası)).
 **Kök namespace:** `EScooterSharing` (K30; eski adı `ScooterShare`)
 
 ### K → ADR eşlemesi (A1)
@@ -64,7 +64,7 @@
 
 ### Yetkinlik hedefleri
 
-Tablo `docs/design/competency.md` dosyasına taşındı (A1). Kural aynı: bir alan ancak kod + test + doküman varsa "kanıtlandı" sayılır.
+Tablo `OESC/Tasarım/competency.md` dosyasına taşındı (A1). Kural aynı: bir alan ancak kod + test + doküman varsa "kanıtlandı" sayılır.
 
 ### Kapsam dışı
 - Admin paneli, mobil uygulama (yalnızca HTTP API + OpenAPI).
@@ -174,7 +174,7 @@ Telemetri servisi kendi veritabanını (`telemetry`) kullanır. Aynı PostgreSQL
 
 ## 4. Modül sınırları
 
-> **Değişti:** Modül listesi ve sınırlar için [03 §4](docs/design/03-domain.md). Identity → Hesap + Keycloak (ADR-009), Filo tahsisi üstlenir (ADR-006); Saha, Vaka, Veri paylaşımı yeni.
+> **Değişti:** Modül listesi ve sınırlar için [03 §4](../Tasarım/03-domain.md). Identity → Hesap + Keycloak (ADR-009), Filo tahsisi üstlenir (ADR-006); Saha, Vaka, Veri paylaşımı yeni.
 
 ### Genel kurallar
 1. Her modülün **kendi PostgreSQL şeması** ve **kendi `DbContext`'i** vardır. Şemalar arası foreign key yoktur; başka modülün varlığına sadece ID ile referans verilir.
@@ -204,7 +204,7 @@ Bir scooter'ın **kimde olduğu** sorusunun tek sahibi `Rentals`'tır. Kural `Re
 
 ## 5. Araç durumları (MDS)
 
-> **Değişti:** Durum artık bileşenlerden türetilir, MDS bir görünümdür ([03 §3.1](docs/design/03-domain.md), B4).
+> **Değişti:** Durum artık bileşenlerden türetilir, MDS bir görünümdür ([03 §3.1](../Tasarım/03-domain.md), B4).
 
 MDS (Mobility Data Specification), şehirlerin paylaşımlı mobilite operatörlerinden veri almak için kullandığı açık standarttır. MDS 2.0'ın araç durumlarından ve olay tiplerinden (event types) bir alt küme kullanıyoruz. Durum `Fleet` modülünde bir durum makinesi olarak modellenir; her geçiş bir **olay tipiyle** birlikte kaydedilir (`vehicle_state_history`).
 
@@ -291,7 +291,7 @@ Ayrıca yol haritasının sonunda `GET /gbfs/v3/geofencing_zones.json` ve `GET /
 
 ## 7. Modüller arası eventler ve public arayüzler
 
-> **Değişti:** Olay listesi için [03 §6](docs/design/03-domain.md). İstisnalar: ADR-006 (tahsis, aynı transaction), ADR-015 (konum olayları outbox'sız).
+> **Değişti:** Olay listesi için [03 §6](../Tasarım/03-domain.md). İstisnalar: ADR-006 (tahsis, aynı transaction), ADR-015 (konum olayları outbox'sız).
 
 ### 7.1 Integration eventler
 
@@ -982,7 +982,7 @@ EScooterSharing/
 
 ## 18. Yol haritası
 
-> **Değişti:** Geçerli yol haritası [05 §4](docs/design/05-reconciliation.md#4-yeni-yol-haritası). Bu bölüm eski adım numaralarının tarihçesidir (eşleme: 05 §4 "Eski adımların karşılığı").
+> **Değişti:** Geçerli yol haritası [05 §4](../Tasarım/05-reconciliation.md#4-yeni-yol-haritası). Bu bölüm eski adım numaralarının tarihçesidir (eşleme: 05 §4 "Eski adımların karşılığı").
 
 Her adım **tek bir PR** boyutundadır, kendi testleriyle gelir ve "bitti" kriteri vardır. Bir adım bitmeden diğerine geçilmez.
 
