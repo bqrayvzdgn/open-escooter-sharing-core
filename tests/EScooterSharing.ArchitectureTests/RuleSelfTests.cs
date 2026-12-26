@@ -59,6 +59,43 @@ public sealed class RuleSelfTests
     }
 
     [Fact]
+    public void ForeignTransaction_WhenModuleIsNotAllowedToJoin_ReportsViolation()
+    {
+        var violations = ArchitectureRules.JoinsForeignTransactionsOnlyIfAllowed(Alpha, new HashSet<string>(StringComparer.Ordinal));
+
+        violations.ShouldHaveSingleItem().ShouldContain("AlphaTransactionJoiner");
+    }
+
+    [Fact]
+    public void ForeignTransaction_WhenModuleIsAllowedOrDoesNotJoin_ReportsNothing()
+    {
+        ArchitectureRules.JoinsForeignTransactionsOnlyIfAllowed(Alpha, new HashSet<string>(StringComparer.Ordinal) { "Alpha" }).ShouldBeEmpty();
+        ArchitectureRules.JoinsForeignTransactionsOnlyIfAllowed(Beta, new HashSet<string>(StringComparer.Ordinal)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void TransactionalContract_WhenDeclaredOutsideTheAllowedContracts_ReportsViolation()
+    {
+        var violations = ArchitectureRules.TransactionalContractsOnlyIfAllowed(BetaContracts, "EScooterSharing.Modules.Fleet.Contracts");
+
+        violations.ShouldHaveSingleItem().ShouldContain(nameof(IBetaAllocationApi));
+    }
+
+    [Fact]
+    public void TransactionalContract_WhenCalledByAModuleOutsideTheAllowList_ReportsViolation()
+    {
+        var violations = ArchitectureRules.CallsTransactionalContractsOnlyIfAllowed(
+            Alpha, [BetaContracts], new HashSet<string>(StringComparer.Ordinal));
+
+        violations.ShouldHaveSingleItem().ShouldContain("AlphaAllocator");
+    }
+
+    [Fact]
+    public void TransactionalContract_WhenCalledByAnAllowedModule_ReportsNothing() =>
+        ArchitectureRules.CallsTransactionalContractsOnlyIfAllowed(Alpha, [BetaContracts], new HashSet<string>(StringComparer.Ordinal) { "Alpha" })
+            .ShouldBeEmpty();
+
+    [Fact]
     public void ContractsReferences_WhenOnlyBuildingBlocksContracts_ReportsNothing()
     {
         ArchitectureRules.ContractsReferenceOnlyContracts(BetaContracts).ShouldBeEmpty();

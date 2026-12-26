@@ -34,6 +34,30 @@ public sealed class SystemArchitectureTests
     public void Modules_Publishing_OnlyThroughOutbox() =>
         AssertNoViolations(SystemAssemblies.ModuleImplementations, ArchitectureRules.NoDirectPublish);
 
+    // ADR-006. Fleet owns the allocation commands; Rentals calls them, and field operations will join that set
+    // when the module exists (step 12).
+    private static readonly HashSet<string> AllocationOwners = new(StringComparer.Ordinal) { "Fleet" };
+    private static readonly HashSet<string> AllocationCallers = new(StringComparer.Ordinal) { "Fleet", "Rentals" };
+    private const string AllocationContracts = "EScooterSharing.Modules.Fleet.Contracts";
+
+    [Fact]
+    public void Modules_JoiningAnotherTransaction_OnlyFleet() =>
+        AssertNoViolations(
+            SystemAssemblies.ModuleImplementations,
+            module => ArchitectureRules.JoinsForeignTransactionsOnlyIfAllowed(module, AllocationOwners));
+
+    [Fact]
+    public void ModuleContracts_WritingInTheCallersTransaction_OnlyFleet() =>
+        AssertNoViolations(
+            SystemAssemblies.ModuleContracts,
+            contracts => ArchitectureRules.TransactionalContractsOnlyIfAllowed(contracts, AllocationContracts));
+
+    [Fact]
+    public void Modules_CallingTransactionalContracts_OnlyRentals() =>
+        AssertNoViolations(
+            SystemAssemblies.ModuleImplementations,
+            module => ArchitectureRules.CallsTransactionalContractsOnlyIfAllowed(module, SystemAssemblies.ModuleContracts, AllocationCallers));
+
     [Fact]
     public void Monolith_Dependencies_HaveNoMqtt() =>
         AssertNoViolations(SystemAssemblies.Everything, ArchitectureRules.NoMqtt);

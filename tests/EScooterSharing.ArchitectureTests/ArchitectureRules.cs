@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Reflection;
 using NetArchTest.Rules;
 
@@ -13,6 +14,8 @@ internal static class ArchitectureRules
     private const string Root = "EScooterSharing.";
     private const string BuildingBlocks = "EScooterSharing.BuildingBlocks.";
     private const string ContractsSuffix = ".Contracts";
+    private const string SharedTransactionExtensionsType =
+        "EScooterSharing.BuildingBlocks.Infrastructure.Persistence.SharedTransactionExtensions";
 
     /// <summary>Broker APIs that would bypass the Outbox (ConsumeContext.Publish is declared on IPublishEndpoint).</summary>
     private static readonly string[] DirectPublishTypes =
@@ -77,6 +80,31 @@ internal static class ArchitectureRules
             : result.FailingTypeNames.Select(t => $"{t} publishes/sends directly instead of via the Outbox").ToList();
     }
 
+    /// <summary>
+    /// ADR-006: joining another module's transaction is the one exception to "writes go through events". Only the
+    /// module that owns the allocation commands may move its <c>DbContext</c> onto a caller's transaction.
+    /// </summary>
+    public static IReadOnlyList<string> JoinsForeignTransactionsOnlyIfAllowed(Assembly module, IReadOnlySet<string> allowedModules) =>
+        allowedModules.Contains(ModuleName(module))
+            ? []
+            : DependingOn(module, [SharedTransactionExtensionsType], "joins another module's transaction (ADR-006)");
+
+    /// <summary>ADR-006: only the allowed contracts may offer a method that writes in the caller's transaction.</summary>
+    public static IReadOnlyList<string> TransactionalContractsOnlyIfAllowed(Assembly contracts, string allowedContracts) =>
+        contracts.GetName().Name == allowedContracts
+            ? []
+            : TransactionalTypes(contracts).Select(t => $"{t.FullName} takes a DbTransaction; only {allowedContracts} may (ADR-006)").ToList();
+
+    /// <summary>ADR-006: only the allowed modules may call a contract that writes in their transaction.</summary>
+    public static IReadOnlyList<string> CallsTransactionalContractsOnlyIfAllowed(
+        Assembly module, IEnumerable<Assembly> contracts, IReadOnlySet<string> allowedModules)
+    {
+        var types = contracts.SelectMany(TransactionalTypes).Select(t => t.FullName!).ToArray();
+        return allowedModules.Contains(ModuleName(module)) || types.Length == 0
+            ? []
+            : DependingOn(module, types, "uses a contract that writes in the caller's transaction (ADR-006)");
+    }
+
     /// <summary>The monolith never talks MQTT; device commands go through <c>DeviceCommandRequested</c>.</summary>
     public static IReadOnlyList<string> NoMqtt(Assembly assembly) =>
         assembly.GetReferencedAssemblies()
@@ -99,6 +127,16 @@ internal static class ArchitectureRules
             .Where(a => forbidden.Any(f => a.Name?.StartsWith(f, StringComparison.Ordinal) == true))
             .Select(a => $"{assembly.GetName().Name} references {a.Name}")
             .ToList();
+    }
+
+    private static IEnumerable<Type> TransactionalTypes(Assembly contracts) =>
+        contracts.GetExportedTypes()
+            .Where(t => t.GetMethods().Any(m => m.GetParameters().Any(p => typeof(DbTransaction).IsAssignableFrom(p.ParameterType))));
+
+    private static List<string> DependingOn(Assembly module, string[] types, string violation)
+    {
+        var result = Types.InAssembly(module).ShouldNot().HaveDependencyOnAny(types).GetResult();
+        return result.IsSuccessful ? [] : result.FailingTypeNames.Select(t => $"{t} {violation}").ToList();
     }
 
     /// <summary><c>EScooterSharing.Modules.Fleet</c> → <c>Fleet</c>.</summary>
