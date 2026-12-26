@@ -331,6 +331,7 @@ sequenceDiagram
 - **Bedel:**
   - Filo, Kiralama ve Saha **aynı veritabanında kalmak zorundadır**. Filo ayrı bir servise taşınırsa bu ADR, 1. alternatife ve onun telafilerine dönerek yeniden yazılmalıdır.
   - Modüller arasında paylaşılan bir transaction, mimari testlerde açıkça izin verilen tek bağımlılıktır.
+  - Katılan modül **çağıranın bağlantısını** kullanır; kendi bağlantılarına kayıtlı tip eklentileri (PostGIS) orada yoktur. Tahsis komutları geometri sütunu okumaz ve yazmaz.
 
 ### ADR-007 — Bölge kuralı cihazda uygulanır, sunucu denetler
 - **Bağlam:**

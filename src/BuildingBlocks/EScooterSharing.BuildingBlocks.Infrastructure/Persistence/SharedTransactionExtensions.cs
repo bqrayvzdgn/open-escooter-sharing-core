@@ -13,6 +13,10 @@ namespace EScooterSharing.BuildingBlocks.Infrastructure.Persistence;
 /// A PostgreSQL transaction belongs to one connection, so joining means using the caller's connection. The caller
 /// passes its transaction explicitly; there is no ambient state and no <c>TransactionScope</c>, which would turn two
 /// connections into a distributed transaction.
+/// <para>
+/// The connection is configured the caller's way. Type plugins the joining module registered for its own connections
+/// (PostGIS) are not there, so what it runs on a borrowed connection must not read or write those types.
+/// </para>
 /// </remarks>
 public static class SharedTransactionExtensions
 {
@@ -28,6 +32,18 @@ public static class SharedTransactionExtensions
         ArgumentNullException.ThrowIfNull(transaction);
         var connection = transaction.Connection
             ?? throw new ArgumentException("The transaction has already ended.", nameof(transaction));
+
+        // Asked twice in one unit of work (allocate, then release): already there. A different transaction left over
+        // from an earlier one has ended, because EF does not see the caller commit; let go of it before moving on.
+        if (context.Database.CurrentTransaction is { } current)
+        {
+            if (ReferenceEquals(current.GetDbTransaction(), transaction))
+            {
+                return;
+            }
+
+            await context.Database.UseTransactionAsync(null, cancellationToken);
+        }
 
         context.Database.SetDbConnection(connection);
         await context.Database.UseTransactionAsync(transaction, cancellationToken);

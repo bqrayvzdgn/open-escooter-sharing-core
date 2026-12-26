@@ -143,6 +143,11 @@ namespace EScooterSharing.Modules.Fleet.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("registered_at");
 
+                    b.Property<string>("ServiceStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("service_status");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasColumnType("text")
@@ -176,6 +181,49 @@ namespace EScooterSharing.Modules.Fleet.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("ck_vehicles_battery_pct", "battery_pct BETWEEN 0 AND 100");
                         });
+                });
+
+            modelBuilder.Entity("EScooterSharing.Modules.Fleet.Domain.VehicleAllocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AllocatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("allocated_at");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("OwnerKind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("owner_kind");
+
+                    b.Property<string>("Phase")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("phase");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("released_at");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicle_allocations");
+
+                    b.HasIndex("VehicleId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_vehicle_allocations_open_vehicle")
+                        .HasFilter("released_at IS NULL");
+
+                    b.ToTable("vehicle_allocations", "fleet");
                 });
 
             modelBuilder.Entity("EScooterSharing.Modules.Fleet.Domain.VehicleStateTransition", b =>
@@ -270,6 +318,16 @@ namespace EScooterSharing.Modules.Fleet.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_vehicles_vehicle_types_vehicle_type_id");
+                });
+
+            modelBuilder.Entity("EScooterSharing.Modules.Fleet.Domain.VehicleAllocation", b =>
+                {
+                    b.HasOne("EScooterSharing.Modules.Fleet.Domain.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_allocations_vehicles_vehicle_id");
                 });
 
             modelBuilder.Entity("EScooterSharing.Modules.Fleet.Domain.VehicleStateTransition", b =>

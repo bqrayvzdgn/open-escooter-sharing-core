@@ -36,6 +36,34 @@ public sealed class SharedTransactionTests(InfrastructureFixture infrastructure)
     }
 
     [Fact]
+    public async Task JoinTransaction_WhenTheEarlierTransactionHasEnded_MovesToTheNewOne()
+    {
+        // Arrange: one unit of work that retries, or handles a second message, with the same context
+        await using var scope = _host.Services.CreateAsyncScope();
+        var caller = scope.ServiceProvider.GetRequiredService<PongDbContext>();
+        var participant = scope.ServiceProvider.GetRequiredService<PingDbContext>();
+        await using (var first = await caller.Database.BeginTransactionAsync(Ct))
+        {
+            await participant.JoinTransactionAsync(first.GetDbTransaction(), Ct);
+            await first.RollbackAsync(Ct);
+        }
+
+        await using var second = await caller.Database.BeginTransactionAsync(Ct);
+
+        // Act
+        await participant.JoinTransactionAsync(second.GetDbTransaction(), Ct);
+        await participant.JoinTransactionAsync(second.GetDbTransaction(), Ct);
+        participant.Pings.Add(PingMessage.Create("second", DateTimeOffset.UtcNow));
+        await participant.SaveChangesAsync(Ct);
+        var seenBeforeCommit = await CountAsync();
+        await second.CommitAsync(Ct);
+
+        // Assert
+        seenBeforeCommit.ShouldBe((0, 0, 0));
+        (await CountAsync()).ShouldBe((1, 1, 0));
+    }
+
+    [Fact]
     public async Task JoinTransaction_WhenCallerCommits_BothModulesWritesAndOutboxAppearTogether()
     {
         // Arrange
