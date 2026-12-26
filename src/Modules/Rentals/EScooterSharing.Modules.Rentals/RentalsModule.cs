@@ -39,10 +39,10 @@ public static class RentalsModule
         services.AddModuleDbContext<RentalsDbContext>(postgres);
         services.AddDomainEventMapper<RentalRequestedMapper>();
         services.AddDomainEventMapper<UnlockRequestedMapper>();
-        services.AddDomainEventMapper<VehicleReservedMapper>();
         services.AddDomainEventMapper<TripStartedMapper>();
         services.AddDomainEventMapper<RentalUnlockFailedMapper>();
         services.AddDomainEventMapper<LockRequestedMapper>();
+        services.AddScoped<RentalVehicleAllocation>();
         services.AddScoped<UnlockTimeoutSweeper>();
         services.AddHostedService<UnlockTimeoutSweeperService>();
 

@@ -331,7 +331,8 @@ sequenceDiagram
 - **Bedel:**
   - Filo, Kiralama ve Saha **aynı veritabanında kalmak zorundadır**. Filo ayrı bir servise taşınırsa bu ADR, 1. alternatife ve onun telafilerine dönerek yeniden yazılmalıdır.
   - Modüller arasında paylaşılan bir transaction, mimari testlerde açıkça izin verilen tek bağımlılıktır.
-  - Katılan modül **çağıranın bağlantısını** kullanır; kendi bağlantılarına kayıtlı tip eklentileri (PostGIS) orada yoktur. Tahsis komutları geometri sütunu okumaz ve yazmaz.
+  - Katılan modül **çağıranın bağlantısını** kullanır. PostGIS tipleri sürecin tek veri kaynağında (K32) kayıtlı olduğu için her modülün bağlantısında vardır; dışarıdan elle açılmış bir bağlantıda olmaz.
+  - Kilit sırası sabittir: önce sahibin kaydı (kiralama satırı), sonra araç satırı. Onay tüketicisi ile zaman aşımı temizleyicisi bu sayede birbirini kilitlemez.
 
 ### ADR-007 — Bölge kuralı cihazda uygulanır, sunucu denetler
 - **Bağlam:**
@@ -637,7 +638,7 @@ Karşılaştırma bu tasarım ile mevcut kod (`ARCHITECTURE.md`, 19 PR) arasınd
 - **Cihaz kaydı ve ACL:** Mevcut uygulama ADR-018 ile karşılaştırılacak.
 - **Kimlik:** Kendi JWT/refresh kodumuz ADR-009 ile değişiyor.
 - **Redis:** Mevcut kullanım ADR-008 ile uyumlu mu (2026-12-26'daki değişiklikten sonra: kalıyor).
-- **Tahsis:** Çift kiralama garantisi şu an Kiralama'da; ADR-006 ile Filo'ya taşınıyor.
+- **Tahsis:** Çift kiralama garantisi ADR-006 ile Filo'ya taşındı.
 - **4.4'te bulunan iki sorun:** Komut ve bekleme sürelerinin ayrılması (ADR-016) ve konum doğruluğunun Filo'da saklanması.
 - **Taşıma kütüphanesi kararı** (ADR-005).
 - **CLAUDE.md ve ARCHITECTURE.md:** Şu kurallar yeni tasarımla çatışıyor ve güncellenmeli:

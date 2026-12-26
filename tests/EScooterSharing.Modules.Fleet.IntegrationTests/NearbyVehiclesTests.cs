@@ -188,6 +188,46 @@ public sealed class NearbyVehiclesTests(FleetApiFixture fixture) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task GetNearby_WhenVehiclesAreNotRentable_LeavesThemOffBothMaps()
+    {
+        // Arrange: four vehicles in the available state, three of which may not be handed to a rider
+        await SeedAsync();
+        await PlaceAsync("KDK-0001", North(Center, 100));
+        await PlaceAsync("KDK-0002", North(Center, 110));
+        await PlaceAsync("KDK-0003", North(Center, 120));
+        await PlaceAsync("KDK-0004", North(Center, 130));
+        var http = await CreateSignedInClientAsync();
+        await Eventually.UntilAsync(_ => GetNearbyAsync(http, Center, 500), r => r.Vehicles.Count == 4, Ct);
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FleetDbContext>();
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                UPDATE fleet.vehicles SET battery_pct = 19 WHERE code = 'KDK-0002';
+                UPDATE fleet.vehicles SET is_locked = FALSE WHERE code = 'KDK-0003';
+                UPDATE fleet.vehicles SET service_status = 'maintenance' WHERE code = 'KDK-0004';
+                """,
+                Ct);
+        }
+
+        await FlushRedisAsync();
+        await using var withoutRedis = fixture.WithWebHostBuilder(builder =>
+            builder.UseSetting("ConnectionStrings:Redis", "127.0.0.1:1,connectTimeout=200"));
+        var fallback = withoutRedis.CreateClient();
+        fallback.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await SignInAsync(withoutRedis.CreateClient()));
+
+        // Act
+        var fromPostGis = await GetNearbyAsync(fallback, Center, 500);
+        var rebuild = fixture.Services.GetServices<IHostedService>().OfType<GeoIndexRebuildService>().Single();
+        await rebuild.StartAsync(Ct);
+        var fromRedis = await GetNearbyAsync(http, Center, 500);
+
+        // Assert
+        fromPostGis.Vehicles.Select(v => v.Code).ShouldBe(["KDK-0001"]);
+        fromRedis.Vehicles.Select(v => v.Code).ShouldBe(["KDK-0001"]);
+    }
+
+    [Fact]
     public async Task GetNearby_WhenRadiusIsAboveTheMaximum_Returns400()
     {
         // Arrange

@@ -46,15 +46,17 @@ public sealed class DoubleRentalRaceTests(RentalsApiFixture fixture) : IAsyncLif
         responses.Count(r => r.StatusCode == HttpStatusCode.Accepted).ShouldBe(1);
         responses.Count(r => r.StatusCode == HttpStatusCode.Conflict).ShouldBe(Riders - 1);
 
-        // A loser that got as far as the INSERT is told someone else rented it; one so late that the winner already
-        // reserved the vehicle in Fleet is stopped earlier by the availability check. Both are the race being lost.
+        // Every loser was refused by Fleet's allocation, whose answer is that someone else has the vehicle.
         foreach (var lost in responses.Where(r => r.StatusCode == HttpStatusCode.Conflict))
         {
-            (await lost.ProblemTypeAsync(Ct)).ShouldBeOneOf("rentals.vehicle_already_rented", "rentals.vehicle_not_available");
+            (await lost.ProblemTypeAsync(Ct)).ShouldBe("rentals.vehicle_already_rented");
         }
 
+        // The losers' transactions left nothing behind.
+        (await fixture.QueryRentalsAsync(db => db.IdempotencyKeys.CountAsync(Ct))).ShouldBe(1);
         var rentals = await fixture.QueryRentalsAsync(db => db.Rentals.AsNoTracking().Where(r => r.VehicleId == new VehicleId(vehicleId)).ToListAsync(Ct));
         rentals.ShouldHaveSingleItem();
+        (await fixture.AllocationsOfAsync(rentals[0].Id.Value, Ct)).ShouldBe(["reserved/open"]);
         var winner = responses.Single(r => r.StatusCode == HttpStatusCode.Accepted);
         (await winner.Content.ReadFromJsonAsync<RentalDto>(Ct))!.Id.ShouldBe(rentals[0].Id.Value);
     }

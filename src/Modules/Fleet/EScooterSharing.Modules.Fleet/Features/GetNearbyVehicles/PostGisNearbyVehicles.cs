@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using EScooterSharing.BuildingBlocks.Contracts;
 using EScooterSharing.Modules.Fleet.Contracts;
 using EScooterSharing.Modules.Fleet.Infrastructure;
@@ -23,14 +24,17 @@ namespace EScooterSharing.Modules.Fleet.Features.GetNearbyVehicles;
 /// The query is an interpolated string, but EF turns every <c>{value}</c> into a SQL parameter: no string
 /// concatenation, no injection.
 /// </remarks>
-internal sealed class PostGisNearbyVehicles(FleetDbContext db)
+internal sealed class PostGisNearbyVehicles(FleetDbContext db, IOptions<FleetRentabilityOptions> rentability)
 {
+    // With the conditions below, this is Rentability.IsOffered as SQL.
     private const string AvailableState = "available";
+    private const string InService = "in_service";
 
     public async Task<IReadOnlyList<NearbyVehicle>> SearchAsync(
         GeoPoint center, int radiusM, VehicleTypeId? typeId, int maxResults, CancellationToken cancellationToken)
     {
         Guid? typeFilter = typeId?.Value;
+        var minBatteryPct = rentability.Value.MinBatteryPct;
         var rows = await db.Database.SqlQuery<NearbyVehicleRow>($"""
             SELECT v.id AS vehicle_id,
                    v.vehicle_type_id,
@@ -42,6 +46,9 @@ internal sealed class PostGisNearbyVehicles(FleetDbContext db)
             FROM fleet.vehicles v
             CROSS JOIN (SELECT ST_SetSRID(ST_MakePoint({center.Lon}, {center.Lat}), 4326)::geography AS point) c
             WHERE v.vehicle_state = {AvailableState}
+              AND v.service_status = {InService}
+              AND v.is_locked IS DISTINCT FROM FALSE
+              AND v.battery_pct >= {minBatteryPct}
               AND v.last_location IS NOT NULL
               AND ST_DWithin(v.last_location::geography, c.point, {(double)radiusM})
               AND ({typeFilter}::uuid IS NULL OR v.vehicle_type_id = {typeFilter})

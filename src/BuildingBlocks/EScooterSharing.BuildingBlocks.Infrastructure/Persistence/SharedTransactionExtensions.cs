@@ -14,8 +14,8 @@ namespace EScooterSharing.BuildingBlocks.Infrastructure.Persistence;
 /// passes its transaction explicitly; there is no ambient state and no <c>TransactionScope</c>, which would turn two
 /// connections into a distributed transaction.
 /// <para>
-/// The connection is configured the caller's way. Type plugins the joining module registered for its own connections
-/// (PostGIS) are not there, so what it runs on a borrowed connection must not read or write those types.
+/// The connection is configured the caller's way. Inside the application every connection comes from the one data
+/// source (K32), which has the PostGIS types; a connection opened by hand does not.
 /// </para>
 /// </remarks>
 public static class SharedTransactionExtensions

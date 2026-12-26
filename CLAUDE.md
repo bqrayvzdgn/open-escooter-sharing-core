@@ -33,7 +33,7 @@ Arayüzler: Swagger `:8080/swagger`, Aspire Dashboard `:18888`, RabbitMQ `:15672
 - `EScooterSharing.Telemetry` monolitin hiçbir projesine referans vermez; sadece `BuildingBlocks` ve `Telemetry.Contracts`.
 - Modül içindeki her tip `internal`. Public olanlar: `.Contracts` içerikleri ve modül kayıt sınıfı (`FleetModule`).
 - Her modülün kendi `DbContext`'i ve kendi şeması var. Başka modülün şemasına **SQL ile bile** erişme. Şemalar arası FK yok, sadece ID.
-- Durum değiştiren modüller arası iletişim yalnızca integration event ile. Public arayüzler (`I<Module>ModuleApi`) sadece okuma içindir. **Tek istisna (ADR-006):** Filo'nun tahsis komutları çağıranın veritabanı transaction'ına katılır; yalnızca Kiralama ve Saha kullanır, mimari testte açıkça izinlidir. Başka istisna yalnızca yeni ADR ile. (Kodda B4–B5 ile gelir.)
+- Durum değiştiren modüller arası iletişim yalnızca integration event ile. Public arayüzler (`I<Module>ModuleApi`) sadece okuma içindir. **Tek istisna (ADR-006):** Filo'nun tahsis komutları çağıranın veritabanı transaction'ına katılır; yalnızca Kiralama ve Saha kullanır, mimari testte açıkça izinlidir. Başka istisna yalnızca yeni ADR ile.
 - İş olaylarının yayını **yalnızca Outbox** üzerinden. Handler/endpoint içinde `IPublishEndpoint.Publish`/`Send` çağırmak yasak. **İstisna (ADR-015):** konum ve batarya olayları cihaz geçidinden outbox'sız, `(epoch, seq)` sürümüyle yayınlanır; tüketici inbox kullanmaz, yalnızca daha yeni sürümü uygular (kodda B2 ile gelir).
 - Her integration event tüketicisi Inbox ile idempotenttir. Yeni tüketici yazarken "bu mesaj iki kez gelirse ne olur?" sorusunu testle cevapla.
 - Monolit MQTT'ye bağlanmaz. Cihaza komut = `DeviceCommandRequested` eventi.

@@ -50,4 +50,14 @@ internal sealed class VehicleAllocation : Entity<VehicleAllocationId>
 
     public static VehicleAllocation Create(VehicleId vehicleId, AllocationOwner owner, DateTimeOffset now) =>
         new(VehicleAllocationId.New(), vehicleId, owner.Kind, owner.Id, AllocationPhase.Reserved, now);
+
+    public bool IsHeldBy(AllocationOwner owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        return OwnerKind == owner.Kind && OwnerId == owner.Id;
+    }
+
+    public void StartTrip() => Phase = AllocationPhase.OnTrip;
+
+    public void Release(DateTimeOffset now) => ReleasedAt = now;
 }

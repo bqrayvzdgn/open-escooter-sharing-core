@@ -17,12 +17,14 @@ namespace EScooterSharing.Modules.Rentals.IntegrationEventHandlers;
 /// </remarks>
 internal sealed partial class PaymentAuthorizationFailedConsumer : IdempotentConsumer<PaymentAuthorizationFailed, RentalsDbContext>
 {
+    private readonly RentalVehicleAllocation _allocation;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<PaymentAuthorizationFailedConsumer> _logger;
 
-    public PaymentAuthorizationFailedConsumer(RentalsDbContext dbContext, TimeProvider timeProvider, ILogger<PaymentAuthorizationFailedConsumer> logger)
+    public PaymentAuthorizationFailedConsumer(RentalsDbContext dbContext, RentalVehicleAllocation allocation, TimeProvider timeProvider, ILogger<PaymentAuthorizationFailedConsumer> logger)
         : base(dbContext, timeProvider, logger)
     {
+        _allocation = allocation;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -44,7 +46,11 @@ internal sealed partial class PaymentAuthorizationFailedConsumer : IdempotentCon
         if (result.IsFailure)
         {
             LogIgnored(_logger, message.RentalId, rental.Status);
+            return;
         }
+
+        await DbContext.SaveChangesAsync(cancellationToken);
+        await _allocation.FollowAsync(rental, cancellationToken);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "PaymentAuthorizationFailed for unknown rental {RentalId} ignored")]

@@ -94,7 +94,6 @@ public sealed class PaymentAnswerConsumerTests(RentalsApiFixture fixture) : IAsy
         rental.Status.ShouldBe(RentalStatus.UnlockPending);
         rental.Commands.ShouldHaveSingleItem();
         (await fixture.OutboxForAsync<DeviceCommandRequested>(rentalId, Ct)).ShouldHaveSingleItem();
-        (await fixture.OutboxForAsync<VehicleReserved>(rentalId, Ct)).ShouldHaveSingleItem();
     }
 
     /// <summary>

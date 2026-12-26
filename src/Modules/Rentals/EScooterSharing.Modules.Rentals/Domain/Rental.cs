@@ -13,8 +13,6 @@ internal sealed record RentalRequestedDomainEvent(RentalId RentalId, UserId User
 
 internal sealed record UnlockRequestedDomainEvent(RentalId RentalId, VehicleId VehicleId, Guid CommandId, DateTimeOffset ExpiresAt, DateTimeOffset OccurredAt) : IDomainEvent;
 
-internal sealed record VehicleReservedDomainEvent(RentalId RentalId, VehicleId VehicleId, DateTimeOffset ExpiresAt, DateTimeOffset OccurredAt) : IDomainEvent;
-
 internal sealed record TripStartedDomainEvent(RentalId RentalId, VehicleId VehicleId, UserId UserId, DateTimeOffset StartedAt, GeoPoint? StartLocation, DateTimeOffset OccurredAt) : IDomainEvent;
 
 internal sealed record RentalUnlockFailedDomainEvent(RentalId RentalId, VehicleId VehicleId, string Reason, DateTimeOffset OccurredAt) : IDomainEvent;
@@ -23,7 +21,8 @@ internal sealed record LockRequestedDomainEvent(RentalId RentalId, VehicleId Veh
 
 /// <summary>
 /// One rental and its state machine (ARCHITECTURE.md §8.1). The rule "one open rental per vehicle and per user" lives
-/// here as <see cref="RentalStatuses.Open"/>; the database enforces it atomically with partial unique indexes (K6).
+/// here as <see cref="RentalStatuses.Open"/>. Per user a partial unique index enforces it (K6); per vehicle, Fleet's
+/// allocation does (ADR-006).
 /// </summary>
 internal sealed class Rental : AggregateRoot<RentalId>
 {
@@ -110,7 +109,7 @@ internal sealed class Rental : AggregateRoot<RentalId>
     }
 
     /// <summary>
-    /// The payment is held: send the unlock command and hold the vehicle. The command expires at the unlock
+    /// The payment is held: send the unlock command. The command expires at the unlock
     /// deadline, so a scooter that comes back online later will not unlock for a rental that already failed.
     /// </summary>
     public Result ConfirmPayment(DateTimeOffset now, TimeSpan unlockTimeout)
@@ -129,7 +128,6 @@ internal sealed class Rental : AggregateRoot<RentalId>
         UnlockDeadline = deadline;
 
         Raise(new UnlockRequestedDomainEvent(Id, VehicleId, command.CommandId, deadline, now));
-        Raise(new VehicleReservedDomainEvent(Id, VehicleId, deadline, now));
         Record(RentalEventTypes.PaymentConfirmed, new { unlockCommandId = command.CommandId, unlockDeadline = deadline }, now);
         return Result.Success();
     }
@@ -177,7 +175,7 @@ internal sealed class Rental : AggregateRoot<RentalId>
 
     /// <summary>
     /// The scooter did not unlock: no ack before the deadline (<see cref="RentalUnlockFailureReasons.Timeout"/>) or it
-    /// refused (<see cref="RentalUnlockFailureReasons.Rejected"/>). Fleet frees the vehicle, Billing releases the hold.
+    /// refused (<see cref="RentalUnlockFailureReasons.Rejected"/>). The vehicle is released, Billing releases the hold.
     /// </summary>
     public Result FailUnlock(string reason, DateTimeOffset now)
     {

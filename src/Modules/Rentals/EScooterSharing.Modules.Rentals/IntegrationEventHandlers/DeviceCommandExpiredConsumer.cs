@@ -15,12 +15,14 @@ namespace EScooterSharing.Modules.Rentals.IntegrationEventHandlers;
 /// </summary>
 internal sealed partial class DeviceCommandExpiredConsumer : IdempotentConsumer<DeviceCommandExpired, RentalsDbContext>
 {
+    private readonly RentalVehicleAllocation _allocation;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<DeviceCommandExpiredConsumer> _logger;
 
-    public DeviceCommandExpiredConsumer(RentalsDbContext dbContext, TimeProvider timeProvider, ILogger<DeviceCommandExpiredConsumer> logger)
+    public DeviceCommandExpiredConsumer(RentalsDbContext dbContext, RentalVehicleAllocation allocation, TimeProvider timeProvider, ILogger<DeviceCommandExpiredConsumer> logger)
         : base(dbContext, timeProvider, logger)
     {
+        _allocation = allocation;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -42,7 +44,11 @@ internal sealed partial class DeviceCommandExpiredConsumer : IdempotentConsumer<
         if (rental.FailUnlock(RentalUnlockFailureReasons.Timeout, _timeProvider.GetUtcNow()).IsFailure)
         {
             LogIgnored(_logger, rental.Id.Value, rental.Status);
+            return;
         }
+
+        await DbContext.SaveChangesAsync(cancellationToken);
+        await _allocation.FollowAsync(rental, cancellationToken);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Expired unlock for rental {RentalId} ignored: it is already {Status}")]

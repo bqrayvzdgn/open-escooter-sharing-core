@@ -20,6 +20,13 @@ internal sealed record VehicleReadiness(ServiceStatus ServiceStatus, bool? IsLoc
 /// </summary>
 internal static class Rentability
 {
+    /// <summary>
+    /// Whether riders are shown the vehicle and may ask for it. A held vehicle is not in the <c>available</c> state
+    /// (the allocation commands move it), so no allocation has to be read here.
+    /// </summary>
+    public static bool IsOffered(VehicleState state, VehicleReadiness vehicle, int minBatteryPct) =>
+        state == VehicleState.Available && IsRentable(vehicle, isAllocated: false, minBatteryPct);
+
     public static bool IsRentable(VehicleReadiness vehicle, bool isAllocated, int minBatteryPct)
     {
         ArgumentNullException.ThrowIfNull(vehicle);
