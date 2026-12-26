@@ -13,6 +13,11 @@ internal sealed record VehicleStateChangedDomainEvent(
     VehicleEventType EventType,
     DateTimeOffset OccurredAt) : IDomainEvent;
 
+/// <summary>What a device said about itself alongside a position.</summary>
+/// <param name="Epoch">Boot counter; with <paramref name="Seq"/> it orders the device's reports.</param>
+/// <param name="Seq">Message counter within one boot.</param>
+internal sealed record DeviceFix(long Epoch, long Seq, bool IsLocked, double AccuracyM);
+
 /// <summary>
 /// A scooter in the fleet. <see cref="Code"/> is the human-readable label printed on the vehicle (<c>KDK-0001</c>);
 /// <see cref="Entity{TId}.Id"/> is what other modules store.
@@ -61,6 +66,18 @@ internal sealed class Vehicle : AggregateRoot<VehicleId>
 
     /// <summary>0-100; <c>null</c> until the first report.</summary>
     public int? BatteryPct { get; private set; }
+
+    /// <summary>The lock as the device last reported it; <c>null</c> until a device report.</summary>
+    public bool? IsLocked { get; private set; }
+
+    /// <summary>GPS accuracy radius of <see cref="LastLocation"/> in metres; <c>null</c> when no device said.</summary>
+    public double? LastAccuracyM { get; private set; }
+
+    /// <summary>Boot counter of the newest device report applied.</summary>
+    public long? LastEpoch { get; private set; }
+
+    /// <summary>Message counter of the newest device report applied.</summary>
+    public long? LastSeq { get; private set; }
 
     /// <summary>Only the transitions made since the vehicle was loaded; the full history stays in the database.</summary>
     public IReadOnlyCollection<VehicleStateTransition> StateHistory => _stateHistory.AsReadOnly();
@@ -122,20 +139,30 @@ internal sealed class Vehicle : AggregateRoot<VehicleId>
     /// </summary>
     /// <remarks>
     /// A report older than the last one is ignored: events can arrive out of order (Outbox retries, redelivery), and
-    /// an old position must not overwrite a newer one.
+    /// an old position must not overwrite a newer one. "Older" is decided by the device's <c>(epoch, seq)</c>, not its
+    /// clock: the clock may jump, a boot counter and a per-boot counter only grow. Without a <paramref name="fix"/>
+    /// (the dev seed) only the time is there to compare.
     /// </remarks>
-    public Result ReportLocation(GeoPoint location, int batteryPct, DateTimeOffset at, string source)
+    public Result ReportLocation(GeoPoint location, int batteryPct, DateTimeOffset at, string source, DeviceFix? fix = null)
     {
         if (batteryPct is < 0 or > 100)
         {
             return FleetErrors.InvalidBatteryLevel;
         }
 
-        if (LastSeenAt is { } lastSeen && at < lastSeen)
+        if (IsOutdated(at, fix))
         {
             return Result.Success();
         }
 
+        if (fix is not null)
+        {
+            IsLocked = fix.IsLocked;
+            LastEpoch = fix.Epoch;
+            LastSeq = fix.Seq;
+        }
+
+        LastAccuracyM = fix?.AccuracyM;
         LastLocation = location;
         BatteryPct = batteryPct;
         LastSeenAt = at;
@@ -143,6 +170,16 @@ internal sealed class Vehicle : AggregateRoot<VehicleId>
         return State == VehicleState.Unknown
             ? Apply(VehicleEventType.Located, at, source)
             : Result.Success();
+    }
+
+    private bool IsOutdated(DateTimeOffset at, DeviceFix? fix)
+    {
+        if (fix is null)
+        {
+            return LastSeenAt is { } lastSeen && at < lastSeen;
+        }
+
+        return LastEpoch is { } epoch && LastSeq is { } seq && (fix.Epoch, fix.Seq).CompareTo((epoch, seq)) <= 0;
     }
 
     private Result LoseComms(DateTimeOffset at, string source, Guid? correlationId)

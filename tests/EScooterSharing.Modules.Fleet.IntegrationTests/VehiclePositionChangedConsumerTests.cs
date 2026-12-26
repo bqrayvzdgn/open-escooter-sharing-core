@@ -104,6 +104,27 @@ public sealed class VehiclePositionChangedConsumerTests(FleetApiFixture fixture)
         onMap.Value.Latitude.ShouldBe(Moda.Lat, tolerance: 0.0001);
     }
 
+    [Fact]
+    public async Task Consume_WhenEarlierSequenceArrivesLateWithALaterClock_KeepsTheNewerReport()
+    {
+        // Arrange
+        var vehicleId = await AnyVehicleAsync();
+        var newer = Position(vehicleId, Moda, ReportedAt, batteryPct: 60) with { Epoch = 1, Seq = 8, IsOnTrip = true };
+        await PublishAsync(newer);
+        await WaitForInboxThenLoadAsync(newer.EventId, vehicleId);
+
+        // Act
+        var older = Position(vehicleId, Kadikoy, ReportedAt.AddMinutes(5), batteryPct: 64) with { Epoch = 1, Seq = 7 };
+        await PublishAsync(older);
+
+        // Assert
+        var vehicle = await WaitForInboxThenLoadAsync(older.EventId, vehicleId);
+        vehicle.LastLocation.ShouldBe(Moda);
+        vehicle.IsLocked.ShouldBe(false);
+        vehicle.LastSeq.ShouldBe(8);
+        vehicle.LastAccuracyM.ShouldBe(newer.AccuracyM);
+    }
+
     private static VehiclePositionChanged Position(VehicleId vehicleId, GeoPoint location, DateTimeOffset at, int batteryPct) => new()
     {
         VehicleId = vehicleId.Value,

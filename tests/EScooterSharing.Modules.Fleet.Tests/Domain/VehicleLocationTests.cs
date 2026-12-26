@@ -70,6 +70,42 @@ public sealed class VehicleLocationTests
         vehicle.LastSeenAt.ShouldBe(Now.AddMinutes(1));
     }
 
+    [Fact]
+    public void ReportLocation_WhenSequenceIsOlderButClockIsLater_KeepsTheNewerReport()
+    {
+        // Arrange
+        var vehicle = NewVehicle();
+        var moved = new GeoPoint(40.9810, 29.0260);
+        vehicle.ReportLocation(moved, 80, Now, Source, new DeviceFix(1, 5, IsLocked: false, AccuracyM: 4));
+
+        // Act: an earlier message whose device clock ran ahead
+        var result = vehicle.ReportLocation(Kadikoy, 90, Now.AddHours(1), Source, new DeviceFix(1, 4, IsLocked: true, AccuracyM: 30));
+
+        // Assert
+        result.IsSuccess.ShouldBeTrue();
+        vehicle.LastLocation.ShouldBe(moved);
+        vehicle.IsLocked.ShouldBe(false);
+        vehicle.LastAccuracyM.ShouldBe(4);
+    }
+
+    [Fact]
+    public void ReportLocation_WhenDeviceRebootedAndClockWentBack_AppliesTheNewBoot()
+    {
+        // Arrange
+        var vehicle = NewVehicle();
+        vehicle.ReportLocation(Kadikoy, 80, Now, Source, new DeviceFix(1, 900, IsLocked: false, AccuracyM: 4));
+        var moved = new GeoPoint(40.9810, 29.0260);
+
+        // Act
+        vehicle.ReportLocation(moved, 79, Now.AddHours(-1), Source, new DeviceFix(2, 1, IsLocked: true, AccuracyM: 6));
+
+        // Assert
+        vehicle.LastLocation.ShouldBe(moved);
+        vehicle.IsLocked.ShouldBe(true);
+        vehicle.LastEpoch.ShouldBe(2);
+        vehicle.LastSeq.ShouldBe(1);
+    }
+
     [Theory]
     [InlineData(-1)]
     [InlineData(101)]

@@ -124,8 +124,8 @@ public sealed class TelemetryIngestionTests(TelemetryServiceFixture fixture) : I
             Ct,
             because: "the first fix and the real move should reach the monolith");
         // Arrival order is not part of the contract: consumers run concurrently and Fleet orders positions by the
-        // device's timestamp (Vehicle.ReportLocation ignores older ones). So the test orders by DeviceTs too.
-        positions.OrderBy(p => p.DeviceTs).Select(p => p.Location.Lat).ShouldBe([40.9900, 40.9910]);
+        // device's (epoch, seq) (Vehicle.ReportLocation ignores older ones). So the test orders by it too.
+        positions.OrderBy(p => p.Epoch).ThenBy(p => p.Seq).Select(p => (p.Seq, p.Location.Lat)).ShouldBe([(1L, 40.9900), (3L, 40.9910)]);
         positions.ShouldAllBe(p => !p.IsOnTrip && p.BatteryPct == 77);
     }
 

@@ -27,4 +27,13 @@ public sealed record VehiclePositionChanged : IntegrationEvent
 
     /// <summary>True while the scooter is unlocked (someone is riding it).</summary>
     public required bool IsOnTrip { get; init; }
+
+    /// <summary>
+    /// The device's boot counter. With <see cref="Seq"/> it orders positions; <see cref="DeviceTs"/> cannot, because a
+    /// device clock may jump. Null only on an event published before the field existed.
+    /// </summary>
+    public long? Epoch { get; init; }
+
+    /// <summary>The device's message counter within one boot.</summary>
+    public long? Seq { get; init; }
 }
