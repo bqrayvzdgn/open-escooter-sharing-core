@@ -72,6 +72,7 @@ flowchart TB
         GW["<b>Cihaz geçidi</b><br/>.NET servis<br/>Cihaz iletişimi context'i"]
         MQ["<b>MQTT aracısı</b><br/>Mosquitto"]
         BUS["<b>Mesaj aracısı</b><br/>RabbitMQ"]
+        CACHE[("<b>Redis</b><br/>GEO indeksi, son durum<br/>(türetilmiş)")]
         DB[("<b>Core veritabanı</b><br/>PostgreSQL + PostGIS<br/>context başına şema")]
         TDB[("<b>Telemetri veritabanı</b><br/>PostgreSQL<br/>günlük partition")]
     end
@@ -86,6 +87,8 @@ flowchart TB
     API <-->|iş olayları (outbox), konum olayları| BUS
     GW <-->|iş olayları (outbox), konum olayları| BUS
     API --> DB
+    API --> CACHE
+    GW --> CACHE
     GW --> TDB
     API -->|ACL'ler| EXT
 ```
@@ -99,6 +102,7 @@ flowchart TB
 | **Core veritabanı** | Context başına bir şema; şemalar arası FK yok | Tek küme, işletmesi basit; tahsis transaction'ı mümkün (ADR-003, ADR-006) |
 | **Telemetri veritabanı** | Ham telemetri geçmişi, cihaz son durumu, komutlar | Yazma yükü ve saklama politikası farklı (ADR-003) |
 | **Kimlik sağlayıcı** | Giriş, token, roller, personel hesapları | Kimlik doğrulama "Genel" context; hazır çözüm (ADR-009) |
+| **Redis** | Yakındaki araçlar indeksi, cihaz son durum önbelleği | Türetilmiş veri; kaybolursa PostgreSQL'den yeniden kurulur (ADR-008) |
 
 **Simülatör (geliştirme ve demo):** İki parçadan oluşur (01 §5 ölçüt 2):
 - **Cihaz simülatörü:** cihaz protokolünün zorunlu ve opsiyonel özelliklerini (bölge seti dahil) taklit eder. Tekrar, sıra bozma, GPS gürültüsü ve bağlantı kopması enjekte edebilir.
@@ -150,7 +154,7 @@ Ayrıca Mailpit (sahte e-posta) ile sahte ödeme, e-fatura, yaş doğrulama ve U
 
 **Zaman (NFR-OPS-05):** Bütün zamanlar `timestamptz` (UTC) saklanır. Aylık rapor, mevsimsel filo bandı ve fatura dönemi gibi takvim sınırları Europe/Istanbul'a göre hesaplanır. Dönem hesabı tek bir yardımcıda yapılır.
 
-**Redis yok (ADR-008).**
+**Redis (ADR-008):** Yalnızca türetilmiş veri tutar: Filo'nun yakındaki araçlar GEO indeksi ve cihaz geçidinin son durum önbelleği. Doğruluk kaynağı PostgreSQL'dir.
 
 ## 6. Kritik akışlar
 
@@ -347,11 +351,17 @@ sequenceDiagram
   - Simülatör bölge değerlendirmesi yapmalı.
   - Gerçek donanımın bunu destekleyip desteklemediği üreticiye bağlı (§11).
 
-### ADR-008 — Redis yok; ölçülen ihtiyaç olursa eklenir
-- **Bağlam:** Yakındaki araç sorgusu ~3.000 araç üzerinde yapılıyor. Cihaz son durumu yoğun saatte saniyede ~81 güncelleme alıyor.
-- **Karar:** Başlangıçta önbellek yok; PostGIS GiST indeksi ve PostgreSQL yeterli. Yük testinde (tasarım payı) bir eşik aşılırsa önbellek bir ADR ile eklenir.
-- **Elenen:** *Redis GEO + son durum hash'i:* Hızlı, ama ikinci bir doğruluk kaynağı, tutarlılık sorunu ve bir bileşen daha getirir; ihtiyaç ölçülmedi.
-- **Bedel:** Bilinçli bir "önce ölç, sonra ekle".
+### ADR-008 — Redis, türetilmiş okuma modeli olarak kalır
+*(2026-12-26'da değişti. Önceki karar "Redis yok; ölçülen ihtiyaç olursa eklenir" idi.)*
+
+- **Bağlam:** Yakındaki araç sorgusu ~3.000 araç üzerinde yapılıyor. Cihaz son durumu yoğun saatte saniyede ~81 güncelleme alıyor. PostgreSQL bu yükü tek başına karşılayabilir; performans Redis'i zorunlu kılmıyor. Ama proje bir öğrenme projesidir ve proje sahibi Redis'i öğrenmek istiyor (04 girişindeki seçim ilkesi gereği bu açıkça yazılır).
+- **Karar:** Redis kalır, bugünkü iki işiyle:
+  - **Filo:** yakındaki araçlar için GEO indeksi. Redis erişilemezse sorgu PostGIS'e düşer. Açılışta PostgreSQL'den yeniden kurulur.
+  - **Cihaz geçidi:** cihazın son durum önbelleği.
+- **Kurallar:** Redis'teki her veri türetilmiştir ve PostgreSQL'den yeniden kurulabilir. Tahsis, kiralama ve diğer doğruluk garantileri yalnızca veritabanı kısıtlarıyla sağlanır; Redis kilidi kullanılmaz. İndeks bir okuma ipucudur: kiralama başlatma her zaman veritabanından kontrol eder.
+- **Yeni tasarıma uyum:** B4'ten itibaren indekse "müsait" MDS durumundaki değil, **kiralanabilir** araçlar (03 §3.1) girer ve indeks *Araç durumu değişti* ile konum olaylarından güncellenir. Tüketici aracın satırını yeniden okur, böylece tekrar eden ya da sırasız olay sonucu bozmaz.
+- **Elenen:** *Yalnızca PostGIS:* Daha az bileşen ve tek doğruluk kaynağı; ölçek için yeterli, ama Redis öğrenme hedefini karşılamaz.
+- **Bedel:** İkinci bir kopya, tutarlılık gecikmesi ve bir bileşen daha. Kazanç D4'te ölçülür: aynı yükte PostGIS ile Redis GEO karşılaştırılır.
 
 ### ADR-009 — Kimlik doğrulama Keycloak'ta, hesap kuralları core'da
 - **Bağlam:**
@@ -583,6 +593,7 @@ sequenceDiagram
 | Dil, çalışma zamanı | .NET 10, C# | 002 |
 | Uygulama biçimi | Modüler monolit + cihaz geçidi | 001 |
 | Veritabanı | PostgreSQL + PostGIS | 003, 023 |
+| Türetilmiş okuma modeli, önbellek | Redis (GEO) | 008 |
 | Cihaz protokolü | Core cihaz protokolü, MQTT 5, Mosquitto | 004, 017, 018 |
 | Olay aracısı | RabbitMQ; taşıma kütüphanesi 5. aşamada | 005, 015 |
 | Kimlik doğrulama | Keycloak (OIDC + PKCE) | 009 |
@@ -599,12 +610,12 @@ Karşılaştırma bu tasarım ile mevcut kod (`ARCHITECTURE.md`, 19 PR) arasınd
 - **Bölge verisi:** Mevcut kod GBFS'i içe aktarıyor. Yeni tasarımda içe aktarma GeoJSON, GBFS yalnızca dışa yayın.
 - **Cihaz kaydı ve ACL:** Mevcut uygulama ADR-018 ile karşılaştırılacak.
 - **Kimlik:** Kendi JWT/refresh kodumuz ADR-009 ile değişiyor.
-- **Redis:** Mevcut Redis kullanımı ADR-008 ile kalkıyor.
+- **Redis:** Mevcut kullanım ADR-008 ile uyumlu mu (2026-12-26'daki değişiklikten sonra: kalıyor).
 - **Tahsis:** Çift kiralama garantisi şu an Kiralama'da; ADR-006 ile Filo'ya taşınıyor.
 - **4.4'te bulunan iki sorun:** Komut ve bekleme sürelerinin ayrılması (ADR-016) ve konum doğruluğunun Filo'da saklanması.
 - **Taşıma kütüphanesi kararı** (ADR-005).
 - **CLAUDE.md ve ARCHITECTURE.md:** Şu kurallar yeni tasarımla çatışıyor ve güncellenmeli:
-  - Redis kuralları.
+  - Redis kuralları (ADR-008).
   - "Durum değişikliği yalnızca olayla" ve "yayın yalnızca outbox ile" kuralları (ADR-006 ve ADR-015 istisnaları).
   - Modül listesi.
   - Lisans kuralı (ADR-021).

@@ -4,7 +4,7 @@
 > **TARİHÇE (2026-12-15, A1):** Bu doküman artık tasarımın doğruluk kaynağı **değildir**. Kaynak [`docs/design/`](docs/design/01-vision.md) (01 → 05; kararlar 04 §7'de ADR olarak). Burada yazılanlar, Faz A ve B adımları bitene kadar **kodun bugünkü hâlinin** açıklamasıdır. Çatışmada `docs/design/` kazanır. İçerik silinmedi; K kararları tarih olarak kalır.
 > Yol haritası: [05 §4](docs/design/05-reconciliation.md#4-yeni-yol-haritası). Yetkinlik tablosu: [docs/design/competency.md](docs/design/competency.md).
 
-**Durum:** Tarihçe. Şu anki hedef: Faz A (A1–A5), ardından M1 = B1–B10 ([05 §4](docs/design/05-reconciliation.md#4-yeni-yol-haritası)).
+**Durum:** Tarihçe. Şu anki hedef: Faz A (A3–A5; A1 bitti, A2 iptal), ardından M1 = B1–B10 ([05 §4](docs/design/05-reconciliation.md#4-yeni-yol-haritası)).
 **Kök namespace:** `EScooterSharing` (K30; eski adı `ScooterShare`)
 
 ### K → ADR eşlemesi (A1)
@@ -22,7 +22,7 @@
 | K16 | Araç kaydı yalnızca seed | Değişecek: FR-FL-01 + roller (A5'ten sonra) |
 | K17 | MDS durum makinesi | **Değişti → 03 §3.1**: türetilmiş durum (B4) |
 | K18, K19 | Yetkinlik genişlemesi, kümede izleme | Geçerli; tablo `competency.md`'de |
-| K20 | Redis GEO okuma modeli | **Değişti → ADR-008**: Redis yok (A2) |
+| K20 | Redis GEO okuma modeli | Geçerli (ADR-008): B4'te "kiralanabilir" formülünü izler |
 | K21 | Dynamic Security + türetilmiş cihaz şifresi | Dynamic Security → ADR-018'de seçildi; şifre türetme **B1'de rastgele parolaya** geçer |
 | K26 | GBFS bölge içe aktarma | **Değişecek**: içe aktarma GeoJSON (C1) |
 | K29 | Başlangıçta Fleet'ten senkron okuma | **Değişti → ADR-006** (B5) |
@@ -752,7 +752,7 @@ Payload tipleri `Telemetry.Contracts/Mqtt/Payloads` içindedir (simülatör ve T
 
 ## 12. Redis kullanımı
 
-> **Kalkıyor:** ADR-008, Redis yok. Kod A2'de temizlenir; bu bölüm o zamana kadar bugünkü hâli anlatır.
+> **Kalıyor (ADR-008):** Redis türetilmiş okuma modeli olarak kullanılmaya devam eder. Bu bölüm kodun bugünkü hâlini anlatır; B4'te GEO indeksine "kiralanabilir" araçlar girer.
 
 Redis'teki her veri **türetilmiş** veridir ve PostgreSQL'den yeniden kurulabilir. Redis kaybolursa sistem yavaşlar ama veri kaybetmez.
 

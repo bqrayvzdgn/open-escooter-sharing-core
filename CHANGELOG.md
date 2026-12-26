@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Docs (A1): `docs/design/` is now the source of truth; ARCHITECTURE.md became history with a K → ADR mapping; CLAUDE.md rules aligned with the new design (no Redis, ADR-006/ADR-015 exceptions, two-tier license policy, new roadmap); competency table moved to `docs/design/competency.md`; ADR-018 updated.
+- Docs (A1): `docs/design/` is now the source of truth; ARCHITECTURE.md became history with a K → ADR mapping; CLAUDE.md rules aligned with the new design (ADR-006/ADR-015 exceptions, two-tier license policy, new roadmap); competency table moved to `docs/design/competency.md`; ADR-018 updated.
+- Docs: Redis stays as a derived read model (ADR-008 rewritten); roadmap step A2 (remove Redis) is cancelled.
 
 ### Added
 - Rentals unlock flow (ARCHITECTURE.md §9.2, K33): the scooter's `ok` ack starts the trip (`active`, `TripStarted` → Fleet `on_trip`); a rejected ack, `DeviceCommandExpired` or `UnlockTimeoutSweeper` (rentals past `unlock_deadline`) fails it (`unlock_failed`, `RentalUnlockFailed` → Fleet `available`, Billing releases the hold). A late `ok` after the failure sends one compensating `lock`. New `rental_events` audit trail, `startedAt` in `GET /rentals/{id}`, settings `Rentals:UnlockSweepInterval`, `UnlockSweepBatchSize`, `CompensationLockTimeout`, metrics `rentals.unlock_timeouts`, `rentals.unlock_ack_latency`, `rentals.late_unlock_compensations`.

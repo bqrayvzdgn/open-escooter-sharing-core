@@ -1,5 +1,7 @@
 # A1 — CLAUDE.md ve ARCHITECTURE.md'yi yeni tasarıma bağla (plan)
 
+> **2026-12-26:** ADR-008 değişti, Redis kalıyor ve A2 iptal. Aşağıdaki plan A1 tarihindeki karara göredir.
+
 **Durum:** Onaylandı (S1–S3 önerileriyle), uygulandı. CLAUDE.md ve ARCHITECTURE.md güncellendi.
 **Kaynak:** [05 §3](../docs/design/05-reconciliation.md#3-kurallar-ve-dokümanlar), [05 §4 A1](../docs/design/05-reconciliation.md#faz-a--zemin-iş-modüllerinden-önce), [04 §10](../docs/design/04-system-design.md#10-5-aşamaya-devredilenler)
 **Bitti kriteri (05):** Çatışan kural kalmaz; ARCHITECTURE.md başında yönlendirme notu var; ADR-018 güncel.

@@ -3,6 +3,7 @@
 **Tarih:** 2026-12-14
 **İncelenen sürüm:** `ea97c04` — [01-vision.md](01-vision.md), [02-requirements.md](02-requirements.md), [03-domain.md](03-domain.md), [04-system-design.md](04-system-design.md)
 **Durum:** Kararlar verildi (2026-12-15); kabul edilenler 01–04'e işlendi
+**Sonradan değişen:** ADR-008 2026-12-26'da değişti, Redis kalıyor. Aşağıdaki Redis ifadeleri inceleme tarihindeki karara göredir.
 **Sonraki adım:** Kabul edilen bulgular 01–04'e işlenir, ardından 5. aşamaya (mevcut kodla karşılaştırma) geçilir.
 
 Bu doküman dört tasarım dokümanının birbirine, yönetmelik tablosuna ve seçilen teknolojilerin gerçek davranışına karşı kontrolünün sonucudur. Satır numaraları `ea97c04` commit'ine göredir.

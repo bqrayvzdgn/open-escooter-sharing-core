@@ -4,7 +4,7 @@ Bu dosya, bu repoda çalışan Claude'un (ve her katkıcının) uyması gereken 
 Tasarımın tek doğruluk kaynağı **[docs/design/](docs/design/01-vision.md)** (01 → 05; kararlar 04 §7'de ADR, yol haritası 05 §4). [ARCHITECTURE.md](ARCHITECTURE.md) artık **tarihçedir**: mevcut kodun bugünkü hâlini ve eski K kararlarını açıklar; çatışmada `docs/design/` kazanır.
 
 ## Proje özeti
-**Open E-Scooter Sharing Core** — elektrikli scooter paylaşımı için açık kaynak bir çekirdek: her operatörün ihtiyaç duyduğu backend domain'i; uygulamalar ve gerçek sağlayıcılar etrafına takılır. .NET 10, modüler monolit + ayrı cihaz iletişimi servisi (`Telemetry`, MQTT) + `Simulator`. Hedef context'ler (03 §4): Hesap, Filo, Cihaz iletişimi, Bölgeler, Kiralama, Ödeme, Saha operasyonu, Vaka, Veri paylaşımı, Bildirim; kimlik doğrulama Keycloak'ta (ADR-009). Kodda bugün: `Identity` (A5'te Hesap olur), `Fleet`, `Zones`, `Rentals`, `Billing`, `Notifications` + `Telemetry`. PostgreSQL/PostGIS, RabbitMQ (MassTransit 8.x), Mosquitto (MQTTnet), OpenTelemetry, Testcontainers. Redis kodda bugün var ama kalkıyor (ADR-008, A2).
+**Open E-Scooter Sharing Core** — elektrikli scooter paylaşımı için açık kaynak bir çekirdek: her operatörün ihtiyaç duyduğu backend domain'i; uygulamalar ve gerçek sağlayıcılar etrafına takılır. .NET 10, modüler monolit + ayrı cihaz iletişimi servisi (`Telemetry`, MQTT) + `Simulator`. Hedef context'ler (03 §4): Hesap, Filo, Cihaz iletişimi, Bölgeler, Kiralama, Ödeme, Saha operasyonu, Vaka, Veri paylaşımı, Bildirim; kimlik doğrulama Keycloak'ta (ADR-009). Kodda bugün: `Identity` (A5'te Hesap olur), `Fleet`, `Zones`, `Rentals`, `Billing`, `Notifications` + `Telemetry`. PostgreSQL/PostGIS, RabbitMQ (MassTransit 8.x), Mosquitto (MQTTnet), OpenTelemetry, Testcontainers. Redis türetilmiş okuma modeli olarak kullanılır (ADR-008).
 
 ## Komutlar
 ```bash
@@ -20,7 +20,7 @@ EF üretilen migration sınıfını `public` bırakır; mimari test ("modülde t
 Arayüzler: Swagger `:8080/swagger`, Aspire Dashboard `:18888`, RabbitMQ `:15672`, Mailpit `:8025`.
 
 ## Çalışma şekli (Claude için)
-1. `docs/design/05-reconciliation.md` §4'teki **yol haritasını sırayla** uygula. Şu anki hedef **Faz A (A1–A5)**, ardından **M1 = B1–B10**; M1 bitince proje sahibi kodu anlayana kadar M2'ye (Faz C) başlama. Her adım tek PR; bir adımı bitirmeden diğerine başlama, adım bitince dur ve özetle. Her adımın başında dokunacağın kodu proje sahibiyle uçtan uca incele.
+1. `docs/design/05-reconciliation.md` §4'teki **yol haritasını sırayla** uygula. Şu anki hedef **Faz A (A3–A5; A1 bitti, A2 iptal)**, ardından **M1 = B1–B10**; M1 bitince proje sahibi kodu anlayana kadar M2'ye (Faz C) başlama. Her adım tek PR; bir adımı bitirmeden diğerine başlama, adım bitince dur ve özetle. Her adımın başında dokunacağın kodu proje sahibiyle uçtan uca incele.
 2. Mimariden sapman gerekiyorsa önce sor; onaylanırsa **aynı PR'da** `docs/design/04-system-design.md` §7'ye yeni ADR ekle (bağlam / karar / elenen / bedel) ya da mevcut ADR'yi güncelle.
 3. Proje sahibi MQTT, PostGIS, OpenTelemetry, Testcontainers, k6, Kubernetes, Terraform ve Keycloak/OIDC'de yeni ve kodu tamamen anlamak istiyor. Her adımın sonunda kısa bir "ne yapıldı / neden / hangi dosyalara bakmalı" özeti yaz; bu teknolojileri ilk kullandığın yerde koda kısa bir açıklayıcı yorum ekle.
 4. Projenin ikinci amacı proje sahibinin yetkinlik eksiklerini kapatmak (`docs/design/competency.md`, K18). Her adımın özetine bir **"Yetkinlik"** satırı ekle: hangi satırı ilerletti, kanıtı hangi test/dosya. Adım birleşince tablodaki "Durum" sütununu aynı PR'da güncelle. Bir alanı "kanıtlandı" saymak için kod + test + doküman gerekir; sadece paket eklemek sayılmaz.
@@ -37,7 +37,7 @@ Arayüzler: Swagger `:8080/swagger`, Aspire Dashboard `:18888`, RabbitMQ `:15672
 - İş olaylarının yayını **yalnızca Outbox** üzerinden. Handler/endpoint içinde `IPublishEndpoint.Publish`/`Send` çağırmak yasak. **İstisna (ADR-015):** konum ve batarya olayları cihaz geçidinden outbox'sız, `(epoch, seq)` sürümüyle yayınlanır; tüketici inbox kullanmaz, yalnızca daha yeni sürümü uygular (kodda B2 ile gelir).
 - Her integration event tüketicisi Inbox ile idempotenttir. Yeni tüketici yazarken "bu mesaj iki kez gelirse ne olur?" sorusunu testle cevapla.
 - Monolit MQTT'ye bağlanmaz. Cihaza komut = `DeviceCommandRequested` eventi.
-- Önbellek yok (ADR-008): PostGIS ve PostgreSQL yeterli; ölçülen ihtiyaç olursa ADR ile eklenir. Mevcut Redis kodu A2'de silinir; o zamana kadar Redis verisi türetilmiştir, tek doğruluk kaynağı değildir. Doğruluk garantisi (ör. çift tahsis) veritabanı kısıtıyla sağlanır.
+- Redis'teki veri türetilmiştir (ADR-008); tek doğruluk kaynağı olarak kullanılmaz ve PostgreSQL'den yeniden kurulabilir. Doğruluk garantisi (ör. çift tahsis) veritabanı kısıtıyla sağlanır.
 - Mevzuat profili sınırı (ADR-022): [TR] işaretli ülkeye özgü kod yalnızca profil projesinde olabilir (mimari testle korunacak, C3).
 
 ## C# stili
@@ -100,7 +100,7 @@ Arayüzler: Swagger `:8080/swagger`, Aspire Dashboard `:18888`, RabbitMQ `:15672
 ## Test
 - xUnit; assertion için **Shouldly** (FluentAssertions v8 ticari lisanslı).
 - Test adı: `Metot_Durum_BeklenenSonuç` (`Start_WhenVehicleAlreadyRented_ReturnsConflict`). Gövde Arrange / Act / Assert.
-- Veritabanı, RabbitMQ, Mosquitto ve Keycloak **mock'lanmaz** (sahte kimlik sağlayıcı yazılmaz, ADR-009/020): entegrasyon testleri Testcontainers ile gerçek konteyner kullanır. Konteynerler koleksiyon başına bir kez, testler arası temizlik Respawn ile. (Redis A2'ye kadar kodda; sonra yok.)
+- Veritabanı, Redis, RabbitMQ, Mosquitto ve Keycloak **mock'lanmaz** (sahte kimlik sağlayıcı yazılmaz, ADR-009/020): entegrasyon testleri Testcontainers ile gerçek konteyner kullanır. Konteynerler koleksiyon başına bir kez, testler arası temizlik Respawn ile.
 - Mock sadece sistem sınırında (ödeme sağlayıcısı, e-posta gönderici) ve tercihen elle yazılmış fake ile.
 - Zaman bağımlı testler `FakeTimeProvider` ile; `Task.Delay` ile bekleyen test yazma. Asenkron sonuç beklerken zaman aşımlı polling yardımcısı kullan.
 - ADR-020'deki "zor problem" testleri (çift tahsis yarışı, tekrar/sırasız telemetri, bağlantı kopması, geç onay, eski konumla bitiş) silinmez, atlanmaz (`Skip`), zayıflatılmaz.
@@ -112,7 +112,7 @@ Arayüzler: Swagger `:8080/swagger`, Aspire Dashboard `:18888`, RabbitMQ `:15672
 
 ## Git
 - Conventional Commits: `feat(rentals): add unlock timeout sweeper`, `fix(telemetry): ...`, `test`, `docs`, `chore`, `refactor`. Scope = modül adı.
-- Branch: `feat/<adım-no>-<kısa-ad>` (ör. `feat/A2-remove-redis`), `dev`'den açılır; PR'lar `dev`'e. `prod` sadece `dev`'den sürüm birleşmesi alır (ARCHITECTURE.md K31).
+- Branch: `feat/<adım-no>-<kısa-ad>` (ör. `feat/A3-outbox-signal`), `dev`'den açılır; PR'lar `dev`'e. `prod` sadece `dev`'den sürüm birleşmesi alır (ARCHITECTURE.md K31).
 - Bir PR = yol haritasında bir adım. PR açıklamasında: ne yapıldı, nasıl test edildi, `docs/design/`'da (ADR) değişen bir şey var mı.
 - Kod, yorumlar, commit mesajları ve README İngilizce; `docs/design/`, ARCHITECTURE.md ve CLAUDE.md Türkçe.
 - Sır (şifre, token, sertifika) commit edilmez; geliştirme değerleri `.env.example`'da, gerçek `.env` `.gitignore`'da.

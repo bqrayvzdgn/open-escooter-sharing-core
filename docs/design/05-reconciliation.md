@@ -1,7 +1,7 @@
 # 05 — Mevcut kodla karşılaştırma ve yeni yol haritası
 
 **Aşama:** 5/5 (Vizyon → Gereksinimler → Alan modelleme → Sistem tasarımı → **Mevcut kodla karşılaştırma**)
-**Durum:** Onaylandı (2026-12-15)
+**Durum:** Onaylandı (2026-12-15). **2026-12-26 değişikliği:** Redis kalıyor (ADR-008); A2 iptal edildi.
 **Tarih:** 2026-12-15
 **Girdi:** [01](01-vision.md)–[04](04-system-design.md), mevcut kod (`dev` dalı, `eea16e0`: 19 birleşmiş PR, ~12.700 satır, 325 test)
 
@@ -18,7 +18,7 @@
   - Tahsis Kiralama'dan Filo'ya taşınıyor (ADR-006).
   - Fleet'in iç MDS durum makinesi türetilmiş duruma dönüyor.
   - Identity Keycloak'a geçiyor (ADR-009).
-- **Silinenler:** Redis kullanımı (Fleet GEO indeksi, Telemetry durum önbelleği) ve kendi JWT/refresh token kodumuz.
+- **Silinenler:** Kendi JWT/refresh token kodumuz. Redis **silinmiyor** (ADR-008).
 - **Dört kritik boşluk kodda doğrulandı:**
   - Outbox 1 sn aralıkla tarıyor.
   - Cihaz, araç kimliğiyle tutuluyor.
@@ -40,11 +40,11 @@
 | Modül başına `DbContext`, şema, snake_case, tek `NpgsqlDataSource` | `Persistence/*` | Kalır | ADR-003, K32 |
 | Modüller arası paylaşılan transaction | — | **Yeni** | ADR-006: Filo'nun tahsis komutları çağıranın bağlantı ve transaction'ına katılır. Tek `NpgsqlDataSource` bunu kolaylaştırır. Mimari testte tek izinli istisna olarak tanımlanır |
 | Kendi JWT doğrulaması | `Auth/*` | **Değişir** | ADR-009: Keycloak'ın JWKS'i ile doğrulama, rol → politika |
-| Redis kurulumu | `Redis/RedisExtensions.cs`, compose `redis` servisi, `appsettings.Development.json` | **Silinir** | ADR-008 |
+| Redis kurulumu | `Redis/RedisExtensions.cs`, compose `redis` servisi, `appsettings.Development.json` | Kalır | ADR-008 |
 | Gözlemlenebilirlik kurulumu | `Observability/*` | Kalır | ADR-010; MQTT iz yayılımı ileride eklenir |
 | Mimari testler | `tests/EScooterSharing.ArchitectureTests` | Değişir | ADR-006 istisnası, mevzuat profili sınırı (ADR-022), yeni modüller |
-| Testcontainers altyapısı | `tests/EScooterSharing.TestInfrastructure` | Değişir | Redis çıkar, Keycloak girer |
-| Docker Compose | `deploy/docker-compose.yml` | Değişir | `redis` çıkar, `keycloak` girer |
+| Testcontainers altyapısı | `tests/EScooterSharing.TestInfrastructure` | Değişir | Keycloak girer; Redis kalır |
+| Docker Compose | `deploy/docker-compose.yml` | Değişir | `keycloak` girer; `redis` kalır |
 | Avrupa/İstanbul dönem yardımcısı | — | **Yeni** | NFR-OPS-05 |
 
 ### 2.2 Hesap (bugün: Identity)
@@ -71,8 +71,8 @@
 | Rentals olaylarını dinleyen tüketiciler | `IntegrationEventHandlers/TripStartedConsumer.cs`, `VehicleReservedConsumer.cs`, `RentalUnlockFailedConsumer.cs` | **Silinir** | ADR-006: tahsis ve fazı aynı transaction'da değişir. Olay gerekmez, ARCHITECTURE.md K33'teki yarış penceresi de kapanır |
 | `VehicleStateChanged` tüketicisi ve olayı | `VehicleStateChangedConsumer.cs`, `Fleet.Contracts/VehicleStateChanged.cs` | Değişir | *Araç durumu değişti* (türetilmiş + MDS görünümü), 03 §6 |
 | Konum tüketicisi | `VehiclePositionChangedConsumer.cs` | Değişir | Sürüm karşılaştırması, inbox yok (ADR-015); kilit durumu, doğruluk, konum yaşı |
-| Redis GEO indeksi ve yeniden kurma servisi | `Infrastructure/Geo/*` (`FleetGeoIndex`, `GeoIndexRebuildService`, `VehicleGeoProjection`) | **Silinir** | ADR-008 |
-| Yakındaki araçlar, PostGIS yolu | `Features/GetNearbyVehicles/PostGisNearbyVehicles.cs` | Kalır | Tek yol olur; "kiralanabilir" formülüyle filtrelenir |
+| Redis GEO indeksi ve yeniden kurma servisi | `Infrastructure/Geo/*` (`FleetGeoIndex`, `GeoIndexRebuildService`, `VehicleGeoProjection`) | Değişir | Kalır (ADR-008). B4'te "kiralanabilir" formülünü izler |
+| Yakındaki araçlar, PostGIS yolu | `Features/GetNearbyVehicles/PostGisNearbyVehicles.cs` | Kalır | Redis erişilemezse yedek yol; aynı "kiralanabilir" formülüyle filtrelenir |
 | `IFleetModuleApi.GetVehicleAsync` | `Fleet.Contracts/IFleetModuleApi.cs` | Değişir | Doğruluk, konum yaşı, kilit durumu, bağlantı eklenir (ADR-016) |
 | Tahsis, tahsis fazı, "bırak + hizmet durumu" komutu | — | **Yeni** | ADR-006 |
 | Cihaz eşleme / değiştirme | — | **Yeni** | FR-FL-01; Telemetry'ye olay |
@@ -89,7 +89,7 @@
 | Telemetri anahtarı `(vehicle_id, epoch, seq, device_ts)` | migration `TelemetryIngestion` satır 77 | **Değişir** | `device_id`'ye geçer (04 §5) |
 | `Device` aggregate'inin araç kimliğiyle tutulması | `Devices/Device.cs:31` (`VehicleId => Id`) | **Değişir** | Cihazın kendi kimliği + araca eşleme (FR-FL-01, 03 §1.2) |
 | Sıra kontrolü `(epoch, seq)` | `Device.cs:72-78` | Kalır | NFR-CON-02 |
-| Redis son durum önbelleği | `Ingestion/VehicleStateCache.cs` | **Silinir** | ADR-008; PostgreSQL'deki cihaz son durumu yeterli |
+| Redis son durum önbelleği | `Ingestion/VehicleStateCache.cs` | Kalır | ADR-008; anahtar B1'de `device_id` kullanımına göre gözden geçirilir |
 | Konum olayının içeriği | `Contracts/Vehicles/VehiclePositionChanged.cs` | Değişir | `IsOnTrip` var ama kilit durumu yok; `Locked` + sürüm `(epoch, seq)` eklenir. Outbox'sız yayına geçer (ADR-015) |
 | Komut tablosu, gönderme, 3 yeniden deneme, süre dolumu, geç onay | `Commands/*` | Değişir | Kalır, ama **cihaz yeniden bağlanınca bekleyen komutların yeniden gönderimi yok** ve MQTT mesajının süresi komutun süresine eşit (`CommandGateway.cs:69`). Kilit için uzun teslim süresi + bağlantı gelince yeniden gönderim (ADR-004, ADR-016) |
 | Bağlantı takibi (status/LWT + yaşam sinyali) | — | **Yeni** | Servis `status` konusunu dinlemiyor. FR-DV-04 |
@@ -148,7 +148,7 @@
 | Kural / bölüm | Nerede | Yeni tasarım | Öneri |
 |---|---|---|---|
 | "ARCHITECTURE.md tek doğruluk kaynağıdır" | CLAUDE.md giriş, ARCHITECTURE.md başlık | `docs/design/` | ARCHITECTURE.md bir "tarihçe" dokümanına dönüşür: başına yönlendirme notu eklenir, içeriği silinmez. K kararları tarih olarak kalır |
-| Redis kuralları | CLAUDE.md "Mimari kurallar", "Komutlar" | ADR-008 | Kaldırılır |
+| Redis kuralları | CLAUDE.md "Mimari kurallar", "Komutlar" | ADR-008 | Kalır: Redis verisi türetilmiştir |
 | "Durum değişikliği yalnızca olayla" | CLAUDE.md "Mimari kurallar" | ADR-006 istisnası | Kurala istisna cümlesi + ADR bağlantısı |
 | "Event yayını yalnızca Outbox" | CLAUDE.md "Mimari kurallar" | ADR-015 istisnası | Sürümlü durum aktarımı istisnası |
 | Proje özeti modül listesi | CLAUDE.md "Proje özeti" | 03 §4 | Güncellenir |
@@ -166,7 +166,7 @@ Her adım **tek PR**. Her adımın başında, dokunduğu kodun uçtan uca incele
 | # | Adım | Bitti kriteri |
 |---|---|---|
 | A1 | CLAUDE.md ve ARCHITECTURE.md'yi yeni tasarıma bağla (§3); ADR-018'i güncelle | Çatışan kural kalmaz; ARCHITECTURE.md başında yönlendirme notu var |
-| A2 | Redis'i kaldır: Fleet GEO indeksi, Telemetry önbelleği, compose, paketler, testler | `NearbyVehiclesTests` yalnızca PostGIS ile yeşil; compose'da `redis` yok |
+| ~~A2~~ | **İptal (2026-12-26):** Redis kaldırılmıyor (ADR-008) | — |
 | A3 | Outbox: commit sonrası sinyal + aktarım gecikmesi metriği | Test: olay commit'ten sonra < 100 ms'de aracıda (sahte saatle değil, gerçek konteynerle ölçülür) |
 | A4 | Paylaşılan transaction altyapısı + mimari test istisnası (ADR-006) | Test: iki modülün yazması tek transaction'da; biri hata verince ikisi de geri alınır. Mimari test başka bir çapraz bağımlılığı reddeder |
 | A5 | Keycloak: compose, Testcontainers, JWT doğrulama, rol → politika; Identity'nin kendi token kodu silinir; Hesap modülü (`/accounts/me`, *Hesap açıldı*) | Testler Keycloak token'ıyla çalışır; sürücü operatör uç noktasından `403` alır |
@@ -178,7 +178,7 @@ Her adım **tek PR**. Her adımın başında, dokunduğu kodun uçtan uca incele
 | B1 | Cihaz kimliği ve araç eşlemesi; telemetri anahtarı `device_id` | Test: cihaz değişince eski ve yeni cihazın sıra numaraları karışmaz |
 | B2 | Konum olayı: kilit durumu + sürüm; outbox'sız yayın, Fleet'te sürüm karşılaştırma | `MqttDuplicateAndOrderingTests` (konum kısmı): eski sürüm Fleet'i geri almaz |
 | B3 | Bağlantı takibi (LWT + yaşam sinyali) ve yeniden bağlanmada bekleyen komutların gönderimi | `CommsLostTests` (durum kısmı): kopma → olay; geri gelme → bekleyen kilit komutu teslim |
-| B4 | Filo: tahsis, tahsis fazı, türetilmiş durum ve geçmişi; MDS makinesi görünüme döner; Rentals → Fleet tüketicileri silinir | Birim: kiralanabilirlik formülü; entegrasyon: tahsis indeksi |
+| B4 | Filo: tahsis, tahsis fazı, türetilmiş durum ve geçmişi; MDS makinesi görünüme döner; Rentals → Fleet tüketicileri silinir; Redis GEO indeksi "kiralanabilir" formülüne geçer | Birim: kiralanabilirlik formülü; entegrasyon: tahsis indeksi |
 | B5 | Kiralama başlatma tahsise taşınır; eşzamanlı aynı anahtar | `DoubleRentalRaceTests` Filo tahsisine karşı yeşil (50 paralel → 1 kazanan) |
 | B6 | Yolculuk bitirme (ADR-016): eski konum kuralı, iki süre, kilit bekliyor, hareket hâlinde ret, bitişten sonra hareket | `CommsLostTests` (yolculuk kısmı), `EndTripTests` |
 | B7 | Ödeme: tahsilat, vergi, yuvarlama, borç; sağlayıcı sözleşmesi (ADR-024) | Fiyat hesabı birim testleri; zaman aşımında durum sorgusu → tek tahsilat |
@@ -209,7 +209,7 @@ Her adım **tek PR**. Her adımın başında, dokunduğu kodun uçtan uca incele
 | D1 | GBFS v3 yayını; rezervasyon (FR-RT-06) |
 | D2 | Cihaz protokolü dokümanı (ADR-017) + bir MQTT 3.1.1 adaptör örneği |
 | D3 | Kaos senaryoları (simülatörle) |
-| D4 | k6 yük testi (tasarım payı), darboğaz analizi, performans raporu; ADR-008'in "ölç" kısmı |
+| D4 | k6 yük testi (tasarım payı), darboğaz analizi, performans raporu; PostGIS ile Redis GEO karşılaştırması (ADR-008) |
 | D5 | Test kapsamı raporu, README, mimari diyagramlar |
 
 ### Faz E — M3: Dağıtım
