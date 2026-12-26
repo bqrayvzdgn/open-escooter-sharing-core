@@ -33,6 +33,7 @@ internal sealed class VehicleConfiguration : IEntityTypeConfiguration<Vehicle>
             .HasConversion<SnakeCaseEnumConverter<VehicleState>>()
             .IsRequired();
 
+        builder.Property(v => v.ServiceStatus).HasConversion<SnakeCaseEnumConverter<ServiceStatus>>().IsRequired();
         builder.Property(v => v.LastEventType).HasConversion<SnakeCaseEnumConverter<VehicleEventType>>();
         builder.Property(v => v.StateBeforeCommsLost).HasConversion<SnakeCaseEnumConverter<VehicleState>>();
         builder.Property(v => v.IsContactable);

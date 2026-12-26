@@ -47,6 +47,11 @@ public static class FleetModule
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        services.AddOptions<FleetRentabilityOptions>()
+            .BindConfiguration(FleetRentabilityOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
         // Hosted services start in registration order: migrations, the seed, the Redis map rebuild, then the
         // Outbox processor.
         services.AddModuleMigrations<FleetDbContext>();
@@ -59,6 +64,7 @@ public static class FleetModule
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<FleetSeeder>();
         services.AddScoped<IFleetModuleApi, FleetModuleApi>();
+        services.AddScoped<IFleetAllocationApi, FleetAllocationApi>();
 
         services.AddEScooterSharingRedis(builder.Configuration);
         services.AddSingleton<FleetGeoIndex>();

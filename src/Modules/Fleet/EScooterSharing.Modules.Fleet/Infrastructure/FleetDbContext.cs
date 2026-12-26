@@ -12,6 +12,8 @@ internal sealed class FleetDbContext(DbContextOptions<FleetDbContext> options) :
 
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
 
+    public DbSet<VehicleAllocation> VehicleAllocations => Set<VehicleAllocation>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -23,5 +25,6 @@ internal sealed class FleetDbContext(DbContextOptions<FleetDbContext> options) :
         modelBuilder.ApplyConfiguration(new VehicleTypeConfiguration());
         modelBuilder.ApplyConfiguration(new VehicleConfiguration());
         modelBuilder.ApplyConfiguration(new VehicleStateTransitionConfiguration());
+        modelBuilder.ApplyConfiguration(new VehicleAllocationConfiguration());
     }
 }

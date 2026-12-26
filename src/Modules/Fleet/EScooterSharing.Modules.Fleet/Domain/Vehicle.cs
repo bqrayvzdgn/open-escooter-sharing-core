@@ -45,6 +45,8 @@ internal sealed class Vehicle : AggregateRoot<VehicleId>
 
     public VehicleState State { get; private set; }
 
+    public ServiceStatus ServiceStatus { get; private set; } = ServiceStatus.InService;
+
     public DateTimeOffset RegisteredAt { get; private set; }
 
     /// <summary>The MDS event behind the current <see cref="State"/>; <c>null</c> until the first transition.</summary>
@@ -107,6 +109,9 @@ internal sealed class Vehicle : AggregateRoot<VehicleId>
         vehicle.Raise(new VehicleRegisteredDomainEvent(vehicle.Id, vehicleTypeId, now));
         return vehicle;
     }
+
+    /// <summary>Takes the vehicle into or out of the operator's offer. Field tasks (step 12) drive this.</summary>
+    public void ChangeServiceStatus(ServiceStatus status) => ServiceStatus = status;
 
     /// <summary>
     /// Applies an MDS event. A pair that is not in the §5 state machine is refused with
