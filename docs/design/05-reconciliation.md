@@ -246,4 +246,4 @@ Bu tablo ARCHITECTURE.md'deki eski numaraları 2026-12-15 kodlarına (A, B, C, D
 
 | # | Risk | Ne zaman |
 |---|---|---|
-| R-09 | A4'teki paylaşılan transaction'ın EF Core ile iki `DbContext` arasında (aynı bağlantı + `UseTransaction`) temiz kurulup kurulamayacağı | A4'ün başında küçük bir deneme (spike) |
+| R-09 | A4'teki paylaşılan transaction'ın EF Core ile iki `DbContext` arasında (aynı bağlantı + `UseTransaction`) temiz kurulup kurulamayacağı | A4'ün başında küçük bir deneme (spike). **Kapandı (2026-12-26, adım 3):** kuruluyor. Katılan context `SetDbConnection` + `UseTransactionAsync` ile çağıranın bağlantısına geçer (`SharedTransactionExtensions`); commit, iki yönde geri alma, outbox satırları ve DI'dan gelen kullanılmış context `SharedTransactionTests` ile doğrulandı |
