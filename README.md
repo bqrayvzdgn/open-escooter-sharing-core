@@ -8,7 +8,7 @@ and real payment or push providers plug in around it.
 It is built as a .NET 10 modular monolith (`Identity`, `Fleet`, `Zones`, `Rentals`, `Billing`,
 `Notifications`), a separate MQTT `Telemetry` service and a scooter `Simulator`.
 
-> Status: work in progress — working towards the **MVP** (find, rent, end a ride and get charged, on the simulator).
+> Status: work in progress. The **MVP** works on the simulator (find, rent, end a ride and get charged); it is a demonstration, not something to operate yet.
 > The design (in Turkish) lives in [docs/design/](docs/design/01-vision.md); [ARCHITECTURE.md](ARCHITECTURE.md) is the history of the current code; coding rules in [CLAUDE.md](CLAUDE.md).
 
 ## What the core covers
@@ -68,6 +68,17 @@ The broker allows no anonymous clients. Each scooter logs in with its vehicle ID
 `DEVICE_PROVISIONING_SECRET` (see `.env.example`); it can only publish to its own `v1/scooters/{id}/...` topics.
 After pulling this change into an existing local setup, run `docker compose -f deploy/docker-compose.yml down -v` once
 so vehicles registered earlier get device users too.
+
+## Try the MVP
+
+```bash
+docker compose -f deploy/docker-compose.yml --profile demo up -d --build
+scripts/demo-ride.sh   # needs curl and jq
+```
+
+The script signs a rider up, rents a simulated scooter, rides it for a few seconds, ends the ride and shows the
+charge. The same ride runs as a test in `tests/EScooterSharing.EndToEndTests`. There is no way to pay off a debt yet:
+with the seeded prices a ride longer than 25 minutes leaves one, and that rider cannot rent again.
 
 ## Hard problems solved (and tested)
 

@@ -42,6 +42,10 @@ jobs:
       - name: Integration tests
         run: dotnet test --no-build --configuration Release --filter "Category=Integration" --logger trx --results-directory TestResults
 
+      # The whole system with a simulated scooter: the MVP's one ride.
+      - name: End-to-end tests
+        run: dotnet test --no-build --configuration Release --filter "Category=EndToEnd" --logger trx --results-directory TestResults
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7

@@ -98,6 +98,9 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
+      # Telemetry's queues must exist before the API announces its vehicles: an event published to a queue that was
+      # never declared reaches nobody, and those scooters would never be provisioned.
+      telemetry: { condition: service_healthy }
 
   telemetry:
     build:
@@ -116,6 +119,12 @@ services:
       Devices__ProvisioningSecret: ${DEVICE_PROVISIONING_SECRET:-dev-only-device-provisioning-secret-0123456789}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
     ports: ["8081:8080"]
+    healthcheck:
+      # Healthy means connected to the bus and the broker. The image has no curl, so bash asks /health itself.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }

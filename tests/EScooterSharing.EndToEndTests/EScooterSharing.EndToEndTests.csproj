@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Starts both real hosts in memory (WebApplicationFactory) against real containers. -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Both hosts have a global Program class; the alias keeps the API's apart from the Telemetry service's. -->
+    <ProjectReference Include="..\..\src\Bootstrapper\EScooterSharing.Api\EScooterSharing.Api.csproj" Aliases="api" />
+    <ProjectReference Include="..\..\src\Services\EScooterSharing.Telemetry\EScooterSharing.Telemetry.csproj" />
+    <ProjectReference Include="..\..\src\Tools\EScooterSharing.Simulator\EScooterSharing.Simulator.csproj" Aliases="simulator" />
+    <ProjectReference Include="..\EScooterSharing.TestInfrastructure\EScooterSharing.TestInfrastructure.csproj" />
+  </ItemGroup>
+
+</Project>
