@@ -3,7 +3,7 @@
 Thank you for your interest in contributing to **EScooterSharing**!
 
 Before you start, please read our [Code of Conduct](CODE_OF_CONDUCT.md).
-For architecture details and coding conventions, see [docs/design/](docs/design/01-vision.md) (ARCHITECTURE.md is now the history of the current code) and [CLAUDE.md](CLAUDE.md) (both currently written in Turkish).
+For architecture details and coding conventions, see [OESC/design/](OESC/design/01-vision.md) (ARCHITECTURE.md is now the history of the current code) and [CLAUDE.md](CLAUDE.md) (both currently written in Turkish).
 
 ## Prerequisites
 

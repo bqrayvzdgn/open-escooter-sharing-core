@@ -147,14 +147,14 @@
 
 | Kural / bölüm | Nerede | Yeni tasarım | Öneri |
 |---|---|---|---|
-| "ARCHITECTURE.md tek doğruluk kaynağıdır" | CLAUDE.md giriş, ARCHITECTURE.md başlık | `docs/design/` | ARCHITECTURE.md bir "tarihçe" dokümanına dönüşür: başına yönlendirme notu eklenir, içeriği silinmez. K kararları tarih olarak kalır |
+| "ARCHITECTURE.md tek doğruluk kaynağıdır" | CLAUDE.md giriş, ARCHITECTURE.md başlık | `OESC/design/` | ARCHITECTURE.md bir "tarihçe" dokümanına dönüşür: başına yönlendirme notu eklenir, içeriği silinmez. K kararları tarih olarak kalır |
 | Redis kuralları | CLAUDE.md "Mimari kurallar", "Komutlar" | ADR-008 | Kalır: Redis verisi türetilmiştir |
 | "Durum değişikliği yalnızca olayla" | CLAUDE.md "Mimari kurallar" | ADR-006 istisnası | Kurala istisna cümlesi + ADR bağlantısı |
 | "Event yayını yalnızca Outbox" | CLAUDE.md "Mimari kurallar" | ADR-015 istisnası | Sürümlü durum aktarımı istisnası |
 | Proje özeti modül listesi | CLAUDE.md "Proje özeti" | 03 §4 | Güncellenir |
 | Lisans kuralı | CLAUDE.md "Paketler ve lisans" | ADR-021 | İki katman |
 | Yol haritası, "M1 hedefi", "M1 bitince dur" | CLAUDE.md "Çalışma şekli" | §4 | Yeni yol haritasına bağlanır; "anlamadan ilerleme" kuralı korunur |
-| Yetkinlik tablosu | ARCHITECTURE.md §1 | ADR-009 | `docs/design/competency.md`'ye taşınır, "Güvenlik" satırı yeniden yazılır |
+| Yetkinlik tablosu | ARCHITECTURE.md §1 | ADR-009 | `OESC/design/competency.md`'ye taşınır, "Güvenlik" satırı yeniden yazılır |
 | Cihaz kimlik bilgisi yöntemi | 04 ADR-018 | Kodda dinamik güvenlik eklentisi | ADR-018 güncellenir: seçim yapıldı |
 
 ## 4. Yeni yol haritası
