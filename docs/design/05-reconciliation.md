@@ -165,6 +165,8 @@ Her adım **tek PR**. Her adımın başında, dokunduğu kodun uçtan uca incele
 
 ### MVP
 
+*(2026-12-26: yedi adımın hepsi tamamlandı.)*
+
 **Hedef:** Sürücü kayıt olur, aracı bulur, kiralar, yolculuğu bitirir ve ücret sahte ödeme sağlayıcısından tahsil edilir. MVP simülatörle çalışan bir gösterimdir, yasal olarak işletilemez.
 
 **Kapsam: 7 adım** (proje sahibi seçti, 2026-12-26). Yapım sırası 8 → 3 → 10 → 11 → 16 → 17 → 20.

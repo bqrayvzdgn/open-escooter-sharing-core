@@ -826,6 +826,10 @@ Neden MassTransit'in hazır EF outbox'ı değil: bkz. [K4](#19-kararlar-ve-ödü
 
 Testcontainers konteynerleri **test koleksiyonu başına bir kez** başlatılır (xUnit `ICollectionFixture`), testler arası izolasyon Respawn ile tabloları temizleyerek sağlanır. CI'da (GitHub Actions) Docker hazır olduğundan aynı testler çalışır.
 
+**Bugünkü uçtan uca test (MVP):** `RideTests` API ve Telemetry'yi bellek içinde, ayrı veritabanlarıyla çalıştırır; scooter gerçek `ScooterDevice`'tır ve test onun yerine olay yayınlamaz. Tek senaryo: bir yolculuk. Aynı yolculuk `scripts/demo-ride.sh` ile Compose'a karşı yürür. Diğer senaryolar sonraki adımlardadır.
+
+**Başlatma sırası:** Telemetry'nin kuyrukları hiç oluşturulmadan yayınlanan `VehicleRegistered` kaybolur ve o scooter hiç kaydedilmez. Compose bu yüzden API'yi Telemetry sağlıklı olduktan sonra başlatır; başka bir dağıtımda da ilk açılışta aynı sıra gerekir.
+
 **Zor problemler için zorunlu testler** (her biri ayrı test sınıfı, README'den link verilecek):
 - `DoubleRentalRaceTests` — 50 paralel istek → 1 başarı
 - `UnlockTimeoutTests` — ack hiç gelmez / tam deadline'da gelir / geç gelir → telafi kilidi
