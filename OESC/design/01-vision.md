@@ -14,7 +14,7 @@ Open E-Scooter Sharing Core bir ürün değildir. İki amacı vardır:
 1. **Üzerine düşünülmüş bir açık kaynak çekirdek:** bir e-scooter paylaşım operatörünün kuruluşunda ihtiyaç duyduğu temel servisler, altyapı ve sistem tasarımı.
 2. **Proje sahibinin gelişimi ve görünür kanıtı:** repoyu okuyan biri yalnızca kodu değil, kodun *neden böyle* olduğunu da görebilmeli: gereksinimler, alternatifler, kararlar.
 
-Bu yüzden süreç de çıktının parçasıdır. Her tasarım aşaması `OESC/Tasarım/` altında bir doküman bırakır ve bir aşama bitmeden sonrakine geçilmez.
+Bu yüzden süreç de çıktının parçasıdır. Her tasarım aşaması `OESC/design/` altında bir doküman bırakır ve bir aşama bitmeden sonrakine geçilmez.
 
 ## 2. Kurgusal operatör: Kıyı Mobilite
 
@@ -91,7 +91,7 @@ Bu proje bir ürün olmadığı için başarı, satış ya da kullanıcı sayıs
 1. **İzlenebilirlik:** Core'daki her yetenek bu dokümandaki bir ihtiyaca, her mimari karar yazılı bir gerekçeye (ADR) bağlanıyor mu?
 2. **Çalışır gösterim:** Kıyı Mobilite'nin bir günü (bölüm 2) simülatörle uçtan uca oynatılabiliyor mu? Simülatör hem cihazları hem de API üzerinden sürücü, saha, operasyon ve destek aktörlerini oynatır (04 §3).
 3. **Zor problemler testle kanıtlı:** çift kiralama, kayıp/tekrar/sırasız cihaz mesajı, bağlantı kopması gibi durumlar otomatik testlerle gösteriliyor mu?
-4. **Okunabilirlik:** Yeni bir geliştirici `OESC/Tasarım/`'ı okuyup bir yarım gün içinde sistemi anlatabiliyor mu?
+4. **Okunabilirlik:** Yeni bir geliştirici `OESC/design/`'ı okuyup bir yarım gün içinde sistemi anlatabiliyor mu?
 5. **Yetkinlik:** Proje sahibinin hedeflediği alanlar (test, mesajlaşma, güvenlik, veritabanı/izleme, mimari, altyapı) kod + test + dokümanla gösteriliyor mu?
 
 ## 6. Tasarım ilkeleri

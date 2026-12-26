@@ -479,7 +479,7 @@ sequenceDiagram
 
 ### ADR-017 — Core açık bir cihaz protokolü yayınlar
 - **Bağlam:** Tasarım cihazdan şunları bekliyor: `(epoch, seq)`, komut tekilleştirme, kilit durumu, devrilme, çevrimdışı tampon, bölge seti. Hazır IoT modülleri ise çoğu zaman kendi protokolleriyle gelir.
-- **Karar:** Core, MQTT 5 tabanlı ve sürümlü bir cihaz protokolü yayınlar (`OESC/Tasarım/device-protocol.md`, uygulama sırasında yazılır). Özellikler iki sınıfa ayrılır:
+- **Karar:** Core, MQTT 5 tabanlı ve sürümlü bir cihaz protokolü yayınlar (`OESC/design/device-protocol.md`, uygulama sırasında yazılır). Özellikler iki sınıfa ayrılır:
 
   | Sınıf | Özellikler | Yoksa |
   |---|---|---|
@@ -650,7 +650,7 @@ Karşılaştırma bu tasarım ile mevcut kod (`ARCHITECTURE.md`, 19 PR) arasınd
   - Modül listesi.
   - Lisans kuralı (ADR-021).
   - Yetkinlik tablosu (ADR-009).
-  - Karar kayıtları: eski `K` numaraları ile yeni `ADR` numaraları tek bir kayıtta birleştirilmeli; tek doğruluk kaynağı `OESC/Tasarım/` olur.
+  - Karar kayıtları: eski `K` numaraları ile yeni `ADR` numaraları tek bir kayıtta birleştirilmeli; tek doğruluk kaynağı `OESC/design/` olur.
 
   Bu güncelleme yapılana kadar her oturum eski kurallara göre çalışır.
 

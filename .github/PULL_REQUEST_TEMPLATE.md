@@ -18,7 +18,7 @@ Fixes #
 - [ ] Integration tests pass (`dotnet test --filter "Category=Integration"`)
 - [ ] Module boundaries and Outbox/Inbox rules in `CLAUDE.md` are respected
 - [ ] If a new NuGet package was added, its license and justification are noted below
-- [ ] An ADR in `OESC/Tasarım/04-system-design.md` added or updated if any architectural decision changed
+- [ ] An ADR in `OESC/design/04-system-design.md` added or updated if any architectural decision changed
 
 ## Notes (Optional)
 

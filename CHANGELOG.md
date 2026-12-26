@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Docs: project knowledge now lives in the `OESC/` Obsidian vault: `docs/design/` → `OESC/Tasarım/`, `docs/learning-notes/` → `OESC/Öğrenme/`, `docs/superpowers/`, `tasks/todo.md` and `ARCHITECTURE.md` → `OESC/Tarihçe/`. Older entries below use the old paths.
+- Docs: project knowledge now lives in the `OESC/` Obsidian vault: `docs/design/` → `OESC/design/`, `docs/learning-notes/` → `OESC/learning/`, `docs/superpowers/`, `tasks/todo.md` and `ARCHITECTURE.md` → `OESC/history/`. Older entries below use the old paths.
 - Docs (A1): `docs/design/` is now the source of truth; ARCHITECTURE.md became history with a K → ADR mapping; CLAUDE.md rules aligned with the new design (ADR-006/ADR-015 exceptions, two-tier license policy, new roadmap); competency table moved to `docs/design/competency.md`; ADR-018 updated.
 - Docs: Redis stays as a derived read model (ADR-008 rewritten); roadmap step A2 (remove Redis) is cancelled.
 - Docs: ADR-025 adds learning technologies to the roadmap in stages (Grafana with M1; SignalR, API gateway and k6 after M1; TimescaleDB and Kafka last).
