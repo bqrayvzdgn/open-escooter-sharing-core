@@ -206,7 +206,7 @@ sequenceDiagram
    - Gelmezse *çevrimdışı bitti* olur.
    - İki durumda da tahsis aynı transaction'da bırakılır ve ücret hesaplanır.
 8. Araç telemetride "kilitli" bildirene kadar Filo'da **kilit bekliyor** olarak görünür ve kiralanamaz (03 §3.1).
-9. Cihaz kilidi "hareket ediyor" diye reddederse geçit, araç durunca (hız ≈ 0) komutu yeniden gönderir.
+9. Cihaz kilidi "hareket ediyor" diye reddederse geçit komutu teslim süresi dolana kadar kısa aralıklarla (varsayılan 5 sn) yeniden gönderir; araç durunca kilitlenir.
 10. Geri gelen konumlar bitiş anından sonra hareket gösterirse *Bitişten sonra hareket algılandı* olayı çıkar: operasyon uyarılır, vaka açılır.
 
 **Zorla bitiş (FR-RT-08):** Destek bitiş anını adaylar arasından seçer: bitir'e basılan an (varsa), son hareket, kilitlenme ya da şimdi. Seçim ve nedeni kayda geçer. Sonrası adım 6'dan devam eder.
@@ -469,6 +469,8 @@ sequenceDiagram
   - Kiralamanın bekleme süresi kısa (60 sn). Kilit komutunun teslim süresi uzun (24 saat).
   - "Kilit bekliyor", komut onayına değil telemetrideki kilit durumuna bağlı.
   - Bitişte konum eşikten eskiyse cihazdan anlık konum istenir. Gelmezse bitiş kabul edilir ve işaretlenir (§6.2).
+  - *(2026-12-26)* Hareket hâlinde kilit reddi (`moving`) nihai cevap değildir: cihaz bu cevabı hatırlamaz, geçit komutu 5 sn arayla yeniden gönderir ve gönderene olay yayınlamaz. Aynı araca yeni bir kilit açma komutu gelirse bekleyen kilit komutu geri çekilir; gecikmiş bir kilit sıradaki yolculuğu kesemez.
+  - *(2026-12-26)* MVP'de anlık konum isteme yoktur: eski konumda bitiş doğrudan kabul edilir ve işaretlenir. En yakın izinli alan, kontrol görevi ve bitişten sonra hareket uyarısı da sonraya kalır.
 - **Elenen:**
   - *Tek süre:* Ya sürücüyü bekletir ya da çevrimdışı aracı açık bırakır.
   - *Eski konumda bitişi reddetmek:* Sürücü ödemeye devam eder.

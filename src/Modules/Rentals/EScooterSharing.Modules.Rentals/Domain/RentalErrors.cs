@@ -26,6 +26,9 @@ internal static class RentalErrors
     public static readonly Error RideStartNotAllowed = Error.BusinessRule(
         "rentals.ride_start_not_allowed", "Rides may not start where the vehicle is parked.");
 
+    public static readonly Error RideEndNotAllowed = Error.BusinessRule(
+        "rentals.ride_end_not_allowed", "Rides may not end here. Park inside the allowed area and try again.");
+
     public static readonly Error PricingUnavailable = Error.BusinessRule(
         "rentals.pricing_unavailable", "There is no price for this vehicle type.");
 

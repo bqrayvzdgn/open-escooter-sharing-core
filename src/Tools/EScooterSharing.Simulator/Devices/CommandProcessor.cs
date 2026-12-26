@@ -27,7 +27,16 @@ internal static class CommandProcessor
 
         // Both deadlines must allow it: expiresAt (the cloud's clock) and ttlSeconds counted from receipt (ours),
         // because this scooter's clock might be off (§9.2 note). Receipt is now, so the TTL only rules out a zero TTL.
-        var outcome = receivedAt >= command.ExpiresAt || command.TtlSeconds <= 0
+        var expired = receivedAt >= command.ExpiresAt || command.TtlSeconds <= 0;
+        if (!expired && command.Type == DeviceCommandTypes.Lock && !state.Locked && state.IsMoving)
+        {
+            // FR-DV-07: never lock a rolling scooter. Not remembered, so the same command works once it stands.
+            state.Stopping = true;
+            executed = false;
+            return Rejected(command.CommandId, DeviceCommandRejections.Moving);
+        }
+
+        var outcome = expired
             ? Rejected(command.CommandId, DeviceCommandRejections.Expired)
             : Execute(command, state);
         executed = outcome.Result == DeviceCommandResults.Ok;
@@ -47,9 +56,12 @@ internal static class CommandProcessor
         {
             case DeviceCommandTypes.Unlock:
                 state.Locked = false;
+                state.Stopping = false;
                 return Ok(command.CommandId);
             case DeviceCommandTypes.Lock:
                 state.Locked = true;
+                state.Stopping = false;
+                state.IsMoving = false;
                 return Ok(command.CommandId);
             case DeviceCommandTypes.SetSpeedLimit when command.Args.MaxKph is > 0:
                 state.MaxKph = command.Args.MaxKph;

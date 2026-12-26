@@ -10,6 +10,7 @@ internal sealed class RentalConfiguration : IEntityTypeConfiguration<Rental>
 {
     public const string OpenUserIndexName = "ux_rentals_open_user";
     public const string UnlockDeadlineIndexName = "ix_rentals_unlock_deadline";
+    public const string EndDeadlineIndexName = "ix_rentals_end_deadline";
 
     /// <summary><c>status IN ('payment_pending', ...)</c>, generated from <see cref="RentalStatuses.Open"/> so SQL and code cannot drift.</summary>
     public static readonly string OpenStatusFilter =
@@ -34,6 +35,10 @@ internal sealed class RentalConfiguration : IEntityTypeConfiguration<Rental>
 
         // 4.3's sweeper looks only at rentals waiting for an unlock ack.
         builder.HasIndex(r => r.UnlockDeadline).HasFilter("status = 'unlock_pending'").HasDatabaseName(UnlockDeadlineIndexName);
+
+        builder.HasIndex(r => r.EndDeadline).HasFilter("status = 'ending'").HasDatabaseName(EndDeadlineIndexName);
+        builder.Property(r => r.LocationVerified);
+        builder.Property(r => r.LockConfirmedAt);
 
         builder.OwnsMany(r => r.Commands, commands =>
         {

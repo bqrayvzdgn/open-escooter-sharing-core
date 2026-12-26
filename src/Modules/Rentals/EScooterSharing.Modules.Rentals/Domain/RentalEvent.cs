@@ -41,4 +41,7 @@ internal static class RentalEventTypes
     public const string UnlockConfirmed = "unlock_confirmed";
     public const string UnlockFailed = "unlock_failed";
     public const string LateUnlockCompensated = "late_unlock_compensated";
+    public const string EndRequested = "end_requested";
+    public const string Completed = "completed";
+    public const string LockConfirmedLate = "lock_confirmed_late";
 }

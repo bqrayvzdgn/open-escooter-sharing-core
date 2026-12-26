@@ -20,7 +20,7 @@ It is built as a .NET 10 modular monolith (`Identity`, `Fleet`, `Zones`, `Rental
 | Devices: MQTT auth + ACLs, telemetry ingestion, commands with resend/expiry | `Telemetry` | Done |
 | Geofencing: GBFS `geofencing_zones` import, ride rules with GPS tolerance | `Zones` | Done |
 | Pricing and payment pre-authorization (fake provider) | `Billing` | Done |
-| Rentals: start, unlock, ride, end | `Rentals` | In progress |
+| Rentals: start, unlock, ride, end | `Rentals` | Done |
 | Notifications (e-mail, push) | `Notifications` | Planned |
 
 **Outside the core (by design):** rider and admin apps (the core exposes an HTTP API + OpenAPI),

@@ -14,11 +14,17 @@ internal sealed record RentalResponse(
     DateTimeOffset RequestedAt,
     DateTimeOffset? UnlockDeadline,
     string? FailureReason,
-    DateTimeOffset? StartedAt)
+    DateTimeOffset? StartedAt,
+    DateTimeOffset? EndedAt,
+    long? DurationSeconds,
+    long? EstimatedFeeMinor,
+    bool? LocationVerified,
+    bool? LockConfirmed)
 {
-    public static RentalResponse From(Rental rental)
+    public static RentalResponse From(Rental rental, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(rental);
+        var estimate = rental.Estimate(now);
         return new RentalResponse(
             rental.Id.Value,
             rental.VehicleId.Value,
@@ -30,6 +36,11 @@ internal sealed record RentalResponse(
             rental.RequestedAt,
             rental.UnlockDeadline,
             rental.FailureReason,
-            rental.StartedAt);
+            rental.StartedAt,
+            rental.EndedAt,
+            estimate?.DurationSeconds,
+            estimate?.FeeMinor,
+            rental.LocationVerified,
+            rental.Status is RentalStatus.Ending or RentalStatus.Completed ? rental.LockConfirmedAt is not null : null);
     }
 }

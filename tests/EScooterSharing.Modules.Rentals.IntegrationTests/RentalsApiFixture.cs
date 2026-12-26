@@ -143,6 +143,8 @@ public sealed class RentalsApiFixture : WebApplicationFactory<Program>, IAsyncLi
         // The longest allowed unlock timeout, so the hosted sweeper never fires on its own during a test: the unlock
         // tests decide "now" themselves through UnlockTimeoutSweeper.SweepOnceAsync (K33).
         builder.UseSetting("Rentals:UnlockTimeout", "00:05:00");
+        // As with the unlock: the tests run the end sweeper themselves, with their own "now".
+        builder.UseSetting("Rentals:EndLockWait", "00:05:00");
 
         builder.ConfigureTestServices(services =>
         {

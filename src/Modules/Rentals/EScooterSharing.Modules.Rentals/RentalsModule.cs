@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using EScooterSharing.BuildingBlocks.Infrastructure.Api;
 using EScooterSharing.BuildingBlocks.Infrastructure.Messaging;
 using EScooterSharing.BuildingBlocks.Infrastructure.Persistence;
+using EScooterSharing.Modules.Rentals.Features.EndRental;
 using EScooterSharing.Modules.Rentals.Features.GetRental;
 using EScooterSharing.Modules.Rentals.Features.StartRental;
 using EScooterSharing.Modules.Rentals.Infrastructure;
@@ -42,18 +43,21 @@ public static class RentalsModule
         services.AddDomainEventMapper<TripStartedMapper>();
         services.AddDomainEventMapper<RentalUnlockFailedMapper>();
         services.AddDomainEventMapper<LockRequestedMapper>();
+        services.AddDomainEventMapper<TripEndedMapper>();
         services.AddScoped<RentalVehicleAllocation>();
         services.AddScoped<UnlockTimeoutSweeper>();
-        services.AddHostedService<UnlockTimeoutSweeperService>();
+        services.AddScoped<EndTimeoutSweeper>();
+        services.AddHostedService<RentalTimeoutService>();
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<StartRentalHandler>();
         services.AddScoped<GetRentalHandler>();
+        services.AddScoped<EndRentalHandler>();
 
         return builder;
     }
 
-    /// <summary>Maps <c>POST /rentals</c> and <c>GET /rentals/{id}</c>.</summary>
+    /// <summary>Maps <c>POST /rentals</c>, <c>POST /rentals/{id}/end</c> and <c>GET /rentals/{id}</c>.</summary>
     public static IEndpointRouteBuilder MapRentalsEndpoints(this IEndpointRouteBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);

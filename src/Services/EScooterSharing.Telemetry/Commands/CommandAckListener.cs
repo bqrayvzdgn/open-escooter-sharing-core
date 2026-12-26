@@ -18,6 +18,7 @@ internal enum AckOutcome
 {
     Recorded,
     Duplicate,
+    Deferred,
     Invalid,
     UnknownCommand,
     VehicleMismatch,
@@ -36,6 +37,7 @@ internal sealed partial class CommandAckListener(
     CommandGateway gateway,
     IServiceScopeFactory scopeFactory,
     IOptions<Mqtt.MqttOptions> mqttOptions,
+    IOptions<CommandOptions> commandOptions,
     TimeProvider timeProvider,
     ILogger<CommandAckListener> logger) : BackgroundService
 {
@@ -121,7 +123,16 @@ internal sealed partial class CommandAckListener(
             return AckOutcome.VehicleMismatch;
         }
 
-        if (!command.Acknowledge(ack.Result, ack.Reason, ack.Ts.ToUniversalTime(), timeProvider.GetUtcNow()))
+        var now = timeProvider.GetUtcNow();
+        if (command.DeferWhileMoving(ack.Result, ack.Reason, now, commandOptions.Value.MovingRetryInterval))
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            LogDeferred(logger, command.CommandId, command.VehicleId);
+            return AckOutcome.Deferred;
+        }
+
+        if (!command.Acknowledge(ack.Result, ack.Reason, ack.Ts.ToUniversalTime(), now))
         {
             return AckOutcome.Duplicate;
         }
@@ -172,6 +183,9 @@ internal sealed partial class CommandAckListener(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Command {CommandId} for vehicle {VehicleId} answered: {Result}")]
     private static partial void LogAcknowledged(ILogger logger, Guid commandId, Guid vehicleId, string result);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Vehicle {VehicleId} is moving; command {CommandId} will be sent again")]
+    private static partial void LogDeferred(ILogger logger, Guid commandId, Guid vehicleId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Dropping an invalid command ack on {Topic}")]
     private static partial void LogInvalidAck(ILogger logger, string topic);

@@ -164,6 +164,42 @@ public sealed class DeviceCommandGatewayTests(TelemetryServiceFixture fixture) :
         (await QueryAsync(db => db.DeviceCommands.CountAsync(c => c.VehicleId == _vehicleId, Ct))).ShouldBe(1);
     }
 
+    [Fact]
+    public async Task Lock_WhenScooterIsMoving_IsSentAgainUntilItStandsAndAnsweredOnce()
+    {
+        // Arrange: a scooter in the middle of a ride
+        var unlock = Request(DeviceCommandTypes.Unlock);
+        await fixture.FleetBus.PublishAsync(unlock, Ct);
+        await WaitForAcknowledgedAsync(unlock.CommandId);
+        await Eventually.UntilAsync(_ => Task.FromResult(_device!.State.IsMoving), moving => moving, Ct, because: "an unlocked scooter rides");
+        var request = Request(DeviceCommandTypes.Lock, expiresIn: TimeSpan.FromSeconds(30));
+
+        // Act
+        await fixture.FleetBus.PublishAsync(request, Ct);
+
+        // Assert: the refusal was not passed on; the retry locked the stopped scooter
+        var acknowledged = await WaitForAcknowledgedAsync(request.CommandId);
+        acknowledged.Result.ShouldBe(DeviceCommandResults.Ok);
+        _device!.State.Locked.ShouldBeTrue();
+        fixture.FleetBus.Acknowledged.Count(a => a.CommandId == request.CommandId).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Unlock_WhenALockIsStillWaiting_WithdrawsIt()
+    {
+        // Arrange: the lock of an earlier ride that the scooter has not answered
+        _device!.DropNextAcks(int.MaxValue);
+        var oldLock = Request(DeviceCommandTypes.Lock, expiresIn: TimeSpan.FromMinutes(5));
+        await fixture.FleetBus.PublishAsync(oldLock, Ct);
+        await Eventually.UntilAsync(_ => TryLoadAsync(oldLock.CommandId), c => c is { Attempts: > 0 }, Ct, because: "the lock should be sent");
+
+        // Act
+        await fixture.FleetBus.PublishAsync(Request(DeviceCommandTypes.Unlock), Ct);
+
+        // Assert
+        await Eventually.UntilAsync(_ => TryLoadAsync(oldLock.CommandId), c => c is { Status: DeviceCommandStatus.Expired }, Ct, because: "the stale lock should be withdrawn");
+    }
+
     private DeviceCommandRequested Request(string type, TimeSpan? expiresIn = null) => new()
     {
         CommandId = Guid.CreateVersion7(),

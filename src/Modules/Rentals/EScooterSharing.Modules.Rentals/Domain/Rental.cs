@@ -19,6 +19,10 @@ internal sealed record RentalUnlockFailedDomainEvent(RentalId RentalId, VehicleI
 
 internal sealed record LockRequestedDomainEvent(RentalId RentalId, VehicleId VehicleId, Guid CommandId, DateTimeOffset ExpiresAt, DateTimeOffset OccurredAt) : IDomainEvent;
 
+internal sealed record TripEndedDomainEvent(
+    RentalId RentalId, VehicleId VehicleId, UserId UserId, Guid PricingPlanId, DateTimeOffset StartedAt, DateTimeOffset EndedAt,
+    bool LocationVerified, bool LockConfirmed, DateTimeOffset OccurredAt) : IDomainEvent;
+
 /// <summary>
 /// One rental and its state machine (ARCHITECTURE.md §8.1). The rule "one open rental per vehicle and per user" lives
 /// here as <see cref="RentalStatuses.Open"/>. Per user a partial unique index enforces it (K6); per vehicle, Fleet's
@@ -84,6 +88,15 @@ internal sealed class Rental : AggregateRoot<RentalId>
     public DateTimeOffset? StartedAt { get; private set; }
 
     public DateTimeOffset? EndedAt { get; private set; }
+
+    /// <summary>Without a lock ack by then the ride completes anyway (ADR-016). Set when the rider ends the ride.</summary>
+    public DateTimeOffset? EndDeadline { get; private set; }
+
+    /// <summary>False when the ride was ended on a position too old to check the parking rules against.</summary>
+    public bool? LocationVerified { get; private set; }
+
+    /// <summary>When the scooter confirmed it locked; null on a ride that completed without hearing from it.</summary>
+    public DateTimeOffset? LockConfirmedAt { get; private set; }
 
     /// <summary>
     /// When the compensating lock was sent after a late unlock ack (§9.2.6). Setting it also changes the rental's row,
@@ -238,6 +251,104 @@ internal sealed class Rental : AggregateRoot<RentalId>
         return Result.Success();
     }
 
+    /// <summary>
+    /// The rider ends the ride. The end moment is now, whatever the scooter does next (FR-RT-04): the price does not
+    /// wait for the lock. The lock command stays deliverable for <paramref name="lockCommandTtl"/>, so an offline
+    /// scooter locks when it comes back; the ride itself waits only <paramref name="lockWait"/> (ADR-016).
+    /// </summary>
+    public Result RequestEnd(bool locationVerified, DateTimeOffset now, TimeSpan lockWait, TimeSpan lockCommandTtl)
+    {
+        if (Status != RentalStatus.Active)
+        {
+            return RentalErrors.InvalidTransition;
+        }
+
+        var command = new RentalCommand(Guid.CreateVersion7(), DeviceCommandTypes.Lock, now);
+        _commands.Add(command);
+
+        Status = RentalStatus.Ending;
+        EndedAt = now;
+        EndDeadline = now + lockWait;
+        LocationVerified = locationVerified;
+        Raise(new LockRequestedDomainEvent(Id, VehicleId, command.CommandId, now + lockCommandTtl, now));
+        Record(RentalEventTypes.EndRequested, new { lockCommandId = command.CommandId, locationVerified }, now);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// The scooter confirmed the lock. It completes an ending ride; on a ride that already completed without it, the
+    /// late confirmation is recorded.
+    /// </summary>
+    public Result ConfirmLock(Guid commandId, DateTimeOffset now)
+    {
+        var command = _commands.Find(c => c.CommandId == commandId && !c.IsUnlock);
+        if (command is null)
+        {
+            return RentalErrors.UnknownCommand;
+        }
+
+        if (Status is not (RentalStatus.Ending or RentalStatus.Completed))
+        {
+            return RentalErrors.InvalidTransition;
+        }
+
+        command.MarkAcked(now);
+        if (LockConfirmedAt is not null)
+        {
+            return Result.Success();
+        }
+
+        LockConfirmedAt = now;
+        if (Status == RentalStatus.Ending)
+        {
+            Complete(now);
+        }
+        else
+        {
+            Record(RentalEventTypes.LockConfirmedLate, new { commandId }, now);
+        }
+
+        return Result.Success();
+    }
+
+    /// <summary>No lock ack in time: the ride completes all the same, and the lock command stays on its way.</summary>
+    public Result CompleteWithoutLock(DateTimeOffset now)
+    {
+        if (Status != RentalStatus.Ending)
+        {
+            return RentalErrors.InvalidTransition;
+        }
+
+        Complete(now);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// The price so far, or of the whole ride once it has ended: the unlock fee plus every started minute. An estimate:
+    /// tax and the final rounding rules are applied when the ride is charged. Null before the ride starts.
+    /// </summary>
+    public RideEstimate? Estimate(DateTimeOffset now)
+    {
+        if (StartedAt is not { } startedAt)
+        {
+            return null;
+        }
+
+        var duration = (EndedAt ?? now) - startedAt;
+        duration = duration < TimeSpan.Zero ? TimeSpan.Zero : duration;
+        var startedMinutes = Math.Max(1, (duration.Ticks + TimeSpan.TicksPerMinute - 1) / TimeSpan.TicksPerMinute);
+        return new RideEstimate((long)duration.TotalSeconds, QuotedUnlockFeeMinor + (QuotedPerMinuteMinor * startedMinutes));
+    }
+
+    private void Complete(DateTimeOffset now)
+    {
+        Status = RentalStatus.Completed;
+        var lockConfirmed = LockConfirmedAt is not null;
+        Raise(new TripEndedDomainEvent(
+            Id, VehicleId, UserId, PricingPlanId, StartedAt!.Value, EndedAt!.Value, LocationVerified ?? false, lockConfirmed, now));
+        Record(RentalEventTypes.Completed, new { lockConfirmed }, now);
+    }
+
     /// <summary>The answer to a command this rental sent after the fact (e.g. the compensating lock): recorded only.</summary>
     public Result RecordCommandAnswer(Guid commandId, bool ok, DateTimeOffset now)
     {
@@ -265,3 +376,6 @@ internal sealed class Rental : AggregateRoot<RentalId>
     private static string Truncate(string reason) =>
         reason.Length <= MaxFailureReasonLength ? reason : reason[..MaxFailureReasonLength];
 }
+
+/// <param name="DurationSeconds">From the confirmed unlock to the end, or to now while riding.</param>
+internal sealed record RideEstimate(long DurationSeconds, long FeeMinor);

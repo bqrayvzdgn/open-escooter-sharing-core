@@ -27,6 +27,14 @@ internal static class RentalsTelemetry
     public static readonly Histogram<double> UnlockAckLatency = Meter.CreateHistogram<double>(
         "rentals.unlock_ack_latency", unit: "ms", description: "Unlock command to ack.");
 
+    /// <summary>Rides ended on a position too old to check parking rules against; ADR-016 asks to watch their share.</summary>
+    public static readonly Counter<long> UnverifiedEnds = Meter.CreateCounter<long>(
+        "rentals.unverified_ends", unit: "{rental}", description: "Rides ended without a recent vehicle position.");
+
+    /// <summary>Rides completed by the sweeper because the scooter did not confirm the lock in time.</summary>
+    public static readonly Counter<long> EndsWithoutLock = Meter.CreateCounter<long>(
+        "rentals.ends_without_lock", unit: "{rental}", description: "Rides completed without a lock ack.");
+
     /// <summary>Late unlock acks answered with a compensating lock (§9.2.6).</summary>
     public static readonly Counter<long> LateUnlockCompensations = Meter.CreateCounter<long>(
         "rentals.late_unlock_compensations", unit: "{rental}", description: "Compensating locks after a late unlock ack.");

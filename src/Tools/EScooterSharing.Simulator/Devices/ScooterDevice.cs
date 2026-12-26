@@ -219,8 +219,19 @@ public sealed partial class ScooterDevice : IAsyncDisposable
             if (State.Locked)
             {
                 _speedKph = 0;
+                State.IsMoving = false;
                 return false;
             }
+
+            if (State.Stopping)
+            {
+                // Still unlocked, so it keeps reporting at the trip rate, but it stands.
+                _speedKph = 0;
+                State.IsMoving = false;
+                return true;
+            }
+
+            State.IsMoving = true;
 
             var max = Math.Min(_options.TripMaxSpeedKph, State.MaxKph ?? int.MaxValue);
             var min = Math.Min(_options.TripMinSpeedKph, max);

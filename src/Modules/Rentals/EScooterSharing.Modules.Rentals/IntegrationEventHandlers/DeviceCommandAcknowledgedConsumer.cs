@@ -65,6 +65,14 @@ internal sealed partial class DeviceCommandAcknowledgedConsumer : IdempotentCons
 
         var now = _timeProvider.GetUtcNow();
         var ok = message.Result == DeviceCommandResults.Ok;
+        if (message.Type == DeviceCommandTypes.Lock && ok && rental.ConfirmLock(message.CommandId, now).IsSuccess)
+        {
+            // Completes an ending ride, which frees the vehicle in the same transaction.
+            await DbContext.SaveChangesAsync(cancellationToken);
+            await _allocation.FollowAsync(rental, cancellationToken);
+            return;
+        }
+
         if (message.Type != DeviceCommandTypes.Unlock)
         {
             rental.RecordCommandAnswer(message.CommandId, ok, now);

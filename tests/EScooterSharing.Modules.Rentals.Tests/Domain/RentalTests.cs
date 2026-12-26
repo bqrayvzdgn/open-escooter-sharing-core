@@ -309,5 +309,91 @@ public sealed class RentalTests
         return rental;
     }
 
+    [Fact]
+    public void RequestEnd_WhenActive_FixesTheEndAndSendsALockThatOutlivesTheWait()
+    {
+        var rental = ActiveRental();
+        _time.Advance(TimeSpan.FromMinutes(3));
+        var now = _time.GetUtcNow();
+
+        var result = rental.RequestEnd(locationVerified: true, now, LockWait, LockTtl);
+
+        result.IsSuccess.ShouldBeTrue();
+        rental.Status.ShouldBe(RentalStatus.Ending);
+        rental.EndedAt.ShouldBe(now);
+        rental.EndDeadline.ShouldBe(now + LockWait);
+        rental.DomainEvents.ShouldHaveSingleItem().ShouldBeOfType<LockRequestedDomainEvent>().ExpiresAt.ShouldBe(now + LockTtl);
+    }
+
+    [Fact]
+    public void RequestEnd_WhenNotActive_IsRefused()
+    {
+        var rental = NewRental();
+
+        var result = rental.RequestEnd(locationVerified: true, _time.GetUtcNow(), LockWait, LockTtl);
+
+        result.Error.ShouldBe(RentalErrors.InvalidTransition);
+    }
+
+    [Fact]
+    public void ConfirmLock_WhenEnding_CompletesOnceEvenIfRepeated()
+    {
+        var rental = ActiveRental();
+        rental.RequestEnd(locationVerified: true, _time.GetUtcNow(), LockWait, LockTtl);
+        var lockId = rental.Commands.Single(c => !c.IsUnlock).CommandId;
+        rental.DequeueDomainEvents();
+
+        rental.ConfirmLock(lockId, _time.GetUtcNow()).IsSuccess.ShouldBeTrue();
+        rental.ConfirmLock(lockId, _time.GetUtcNow()).IsSuccess.ShouldBeTrue();
+
+        rental.Status.ShouldBe(RentalStatus.Completed);
+        rental.DomainEvents.ShouldHaveSingleItem().ShouldBeOfType<TripEndedDomainEvent>().LockConfirmed.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ConfirmLock_AfterCompletingWithoutIt_RecordsItWithoutEndingAgain()
+    {
+        var rental = ActiveRental();
+        rental.RequestEnd(locationVerified: false, _time.GetUtcNow(), LockWait, LockTtl);
+        var lockId = rental.Commands.Single(c => !c.IsUnlock).CommandId;
+        rental.CompleteWithoutLock(_time.GetUtcNow()).IsSuccess.ShouldBeTrue();
+        rental.DequeueDomainEvents();
+
+        rental.ConfirmLock(lockId, _time.GetUtcNow()).IsSuccess.ShouldBeTrue();
+
+        rental.LockConfirmedAt.ShouldNotBeNull();
+        rental.DomainEvents.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(60, 1)]
+    [InlineData(61, 2)]
+    [InlineData(600, 10)]
+    public void Estimate_ChargesTheUnlockFeeAndEveryStartedMinute(int seconds, long minutes)
+    {
+        var rental = ActiveRental();
+
+        var estimate = rental.Estimate(_time.GetUtcNow() + TimeSpan.FromSeconds(seconds));
+
+        estimate!.DurationSeconds.ShouldBe(seconds);
+        estimate.FeeMinor.ShouldBe(rental.QuotedUnlockFeeMinor + (minutes * rental.QuotedPerMinuteMinor));
+    }
+
+    [Fact]
+    public void Estimate_BeforeTheRideStarts_IsNull() => NewRental().Estimate(_time.GetUtcNow()).ShouldBeNull();
+
+    private static readonly TimeSpan LockWait = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan LockTtl = TimeSpan.FromHours(24);
+
+    private Rental ActiveRental()
+    {
+        var rental = NewRental();
+        rental.ConfirmPayment(_time.GetUtcNow(), UnlockTimeout);
+        rental.ConfirmUnlock(rental.Commands[0].CommandId, startLocation: null, _time.GetUtcNow());
+        rental.DequeueDomainEvents();
+        return rental;
+    }
+
     private Rental NewRental() => Rental.Request(UserId.New(), new VehicleId(Guid.CreateVersion7()), Quote, _time.GetUtcNow());
 }

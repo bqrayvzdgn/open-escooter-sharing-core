@@ -426,11 +426,11 @@ Bölge izni yoksa (`ride_start_allowed = false`) kiralama hiç kaydedilmez ve `4
 İstemci `202 Accepted` alır ve kiralamanın durumunu `GET /rentals/{id}` ile sorgular (ileride SSE eklenebilir). Bu, gerçek uygulamalardaki "Kilit açılıyor..." ekranının karşılığıdır.
 
 ### 8.3 Sürüşü bitirme
-1. `POST /rentals/{id}/end` → son filtrelenmiş konum Redis'ten okunur.
-2. `IZonesModuleApi.EvaluateAsync` ile `ride_end_allowed` kontrol edilir (GPS toleransıyla, bkz. [9.3](#93-gps-sapması)). İzin yoksa `422` + neden + en yakın izinli bölge.
-3. Kiralama `Ending` olur, **bitiş zamanı bu an olarak sabitlenir** (kullanıcı, kilit onayının gecikmesi için ücret ödemez).
-4. `lock` komutu gönderilir. Ack gelince `Completed` + `TripEnded`.
-5. Ack gelmezse bkz. [9.4](#94-bağlantısı-kopan-scooter).
+1. `POST /rentals/{id}/end` → son konum, doğruluğu ve yaşı Filo'dan okunur.
+2. Konum tazeyse (`Rentals:PositionMaxAge`, 15 sn) `IZonesModuleApi.EvaluateAsync` ile bitiş izni sorulur (GPS toleransıyla, bkz. [9.3](#93-gps-sapması)). İzin yoksa `422 rentals.ride_end_not_allowed`, yolculuk sürer. Konum eskiyse bitiş kabul edilir ve `location_verified = false` yazılır.
+3. Kiralama `ending` olur, **bitiş zamanı bu an olarak sabitlenir** (kullanıcı, kilit onayının gecikmesi için ücret ödemez).
+4. Teslim süresi uzun bir `lock` komutu gönderilir (`Rentals:EndLockCommandTtl`, 24 saat). Ack gelince `completed` + `TripEnded`.
+5. Ack `Rentals:EndLockWait` (60 sn) içinde gelmezse `EndTimeoutSweeper` yolculuğu yine bitirir (`lock_confirmed_at` boş kalır). İki yolda da araç tahsisi aynı transaction'da bırakılır. Geç gelen ack yalnızca kayda geçer. Ayrıca bkz. [9.4](#94-bağlantısı-kopan-scooter).
 
 ---
 
@@ -473,7 +473,7 @@ CREATE UNIQUE INDEX ux_rentals_open_user
 1. **Her komutun bir kimliği ve son kullanma zamanı var.** `commandId` (UUIDv7) ve `expiresAt` (şimdi + 15 sn) MQTT payload'ında gider.
 2. **Cihaz komutları idempotent işler:** Aynı `commandId` ikinci kez gelirse tekrar çalıştırmaz, önceki sonucu tekrar ack'ler. `expiresAt` geçmiş bir komutu çalıştırmaz, `rejected: expired` ack'i döner. (Simülatör bu davranışı uygular; gerçek cihaz firmware'i için sözleşme budur.)
 3. **Telemetry yeniden gönderir:** Ack gelmezse komut geçidi aynı `commandId` ile 3 sn arayla en fazla 3 kez tekrar yayınlar (cihaz tarafı idempotent olduğu için güvenli). `expiresAt` dolunca `DeviceCommandExpired` yayınlar. (2.7: `CommandDispatcher`, K25; aralık ve sayı `Telemetry:Commands` ayarlarında; `DeviceCommandTests`, `DeviceCommandGatewayTests`.)
-4. **Rentals zaman aşımının sahibidir:** `rentals.rentals.unlock_deadline` sütunu. `UnlockTimeoutSweeper` (hosted service) her saniye şunu çalıştırır:
+4. **Rentals zaman aşımının sahibidir:** `rentals.rentals.unlock_deadline` sütunu. `UnlockTimeoutSweeper` (`RentalTimeoutService` içinde) her saniye şunu çalıştırır:
    ```sql
    SELECT id FROM rentals.rentals
    WHERE status = 'unlock_pending' AND unlock_deadline < @now   -- @now = TimeProvider (K33)
@@ -741,10 +741,12 @@ Mosquitto **2.1** gerekir: `%u` deseni Dynamic Security'de 2.1 ile geldi; `eclip
   "epoch": 42, "seq": 18735,
   "commandId": "0193a8f2-…",
   "result": "ok",                 // ok | rejected
-  "reason": null,                 // expired | battery_empty | already_in_state | ...
+  "reason": null,                 // expired | battery_empty | already_in_state | moving | ...
   "ts": "2026-11-25T13:44:10.840Z"
 }
 ```
+
+**Hareket hâlinde kilit (FR-DV-07):** Cihaz hareket ederken gelen `lock` komutunu `rejected` + `moving` ile cevaplar ve bu cevabı **hatırlamaz**; aynı `commandId` tekrar geldiğinde o anki duruma göre yeniden karar verir. Geçit bu reddi nihai saymaz: komutu `Telemetry:Commands:MovingRetryInterval` (5 sn) sonra, `expiresAt` dolana kadar yeniden gönderir ve `DeviceCommandAcknowledged` yayınlamaz. Aynı araca `unlock` istenince geçit açık `lock` komutlarını geri çeker (`expired`, olay yayınlanmaz).
 
 Payload tipleri `Telemetry.Contracts/Mqtt/Payloads` içindedir (simülatör ve Telemetry aynı tipleri kullanır, alan adları `MqttPayloadsTests` ile korunur). Tüm payload'lar Telemetry'de şema doğrulamasından geçer; geçemeyen mesaj `telemetry.mqtt.invalid_total` metriğini artırır ve loglanır, hattı durdurmaz.
 
@@ -802,7 +804,7 @@ Neden MassTransit'in hazır EF outbox'ı değil: bkz. [K4](#19-kararlar-ve-ödü
 
 - **Trace:** ASP.NET Core, HttpClient, EF Core/Npgsql, MassTransit, StackExchange.Redis için hazır enstrümantasyon. MQTT için kendi `ActivitySource`'umuz (`EScooterSharing.Telemetry.Mqtt`); `traceparent` MQTT 5 user property ile taşınır. Outbox mesajı `trace_parent` saklar, böylece trace transaction sınırını aşar.
 - **Metrik** (`Meter` başına modül):
-  - `rentals.started`, `rentals.unlock_failed{reason}`, `rentals.unlock_ack_latency` (histogram)
+  - `rentals.started`, `rentals.unlock_failed{reason}`, `rentals.unlock_ack_latency` (histogram), `rentals.unverified_ends`, `rentals.ends_without_lock`
   - `telemetry.mqtt.messages{topic}`, `duplicates_total`, `out_of_order_total`, `invalid_total`, `backfilled_total`
   - `telemetry.gps.fixes_rejected{reason}`, `telemetry.vehicles.online` (gauge)
   - `outbox.pending` (gauge), `outbox.publish_latency`

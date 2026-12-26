@@ -111,12 +111,12 @@ internal sealed partial class UnlockTimeoutSweeper(
     private static partial void LogConflict(ILogger logger);
 }
 
-/// <summary>Runs <see cref="UnlockTimeoutSweeper"/> every <see cref="RentalsOptions.UnlockSweepInterval"/>.</summary>
-internal sealed partial class UnlockTimeoutSweeperService(
+/// <summary>Runs <see cref="UnlockTimeoutSweeper"/> and <see cref="EndTimeoutSweeper"/> every <see cref="RentalsOptions.UnlockSweepInterval"/>.</summary>
+internal sealed partial class RentalTimeoutService(
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
     IOptions<RentalsOptions> options,
-    ILogger<UnlockTimeoutSweeperService> logger) : BackgroundService
+    ILogger<RentalTimeoutService> logger) : BackgroundService
 {
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A transient failure (database down) must not stop the loop; it is logged and retried.")]
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -129,6 +129,8 @@ internal sealed partial class UnlockTimeoutSweeperService(
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var sweeper = scope.ServiceProvider.GetRequiredService<UnlockTimeoutSweeper>();
                 swept = await sweeper.SweepOnceAsync(timeProvider.GetUtcNow(), stoppingToken);
+                var ending = scope.ServiceProvider.GetRequiredService<EndTimeoutSweeper>();
+                swept = Math.Max(swept, await ending.SweepOnceAsync(timeProvider.GetUtcNow(), stoppingToken));
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

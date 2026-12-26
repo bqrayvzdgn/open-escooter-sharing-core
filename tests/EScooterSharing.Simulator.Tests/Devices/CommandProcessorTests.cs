@@ -95,6 +95,23 @@ public sealed class CommandProcessorTests
 
     private static DeviceState NewState() => new() { VehicleId = Guid.CreateVersion7(), Epoch = 1, Lat = 40.99, Lon = 29.03, BatteryPct = 80 };
 
+    [Fact]
+    public void Process_WhenLockArrivesWhileMoving_RefusesAndDoesTheSameCommandOnceStopped()
+    {
+        var state = new DeviceState { VehicleId = Guid.CreateVersion7(), Locked = false, IsMoving = true };
+        var lockCommand = Command(DeviceCommandTypes.Lock);
+
+        var whileMoving = CommandProcessor.Process(lockCommand, state, Now, remember: 10, out var ranMoving);
+        state.IsMoving = false;
+        var stopped = CommandProcessor.Process(lockCommand, state, Now.AddSeconds(5), remember: 10, out var ranStopped);
+
+        whileMoving.Reason.ShouldBe(DeviceCommandRejections.Moving);
+        ranMoving.ShouldBeFalse();
+        stopped.Result.ShouldBe(DeviceCommandResults.Ok);
+        ranStopped.ShouldBeTrue();
+        state.Locked.ShouldBeTrue();
+    }
+
     private static CommandPayload Command(string type) => new()
     {
         V = MqttPayloads.CurrentVersion,

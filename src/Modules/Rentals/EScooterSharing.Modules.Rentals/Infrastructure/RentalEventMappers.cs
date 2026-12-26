@@ -72,7 +72,27 @@ internal sealed class RentalUnlockFailedMapper : DomainEventMapper<RentalUnlockF
     }
 }
 
-/// <summary>The compensating lock after a late unlock ack (§9.2.6) travels like the unlock: Outbox → Telemetry.</summary>
+internal sealed class TripEndedMapper : DomainEventMapper<TripEndedDomainEvent>
+{
+    protected override IIntegrationEvent Map(TripEndedDomainEvent domainEvent)
+    {
+        ArgumentNullException.ThrowIfNull(domainEvent);
+        return new TripEnded
+        {
+            RentalId = domainEvent.RentalId.Value,
+            VehicleId = domainEvent.VehicleId.Value,
+            UserId = domainEvent.UserId.Value,
+            PricingPlanId = domainEvent.PricingPlanId,
+            StartedAt = domainEvent.StartedAt,
+            EndedAt = domainEvent.EndedAt,
+            LocationVerified = domainEvent.LocationVerified,
+            LockConfirmed = domainEvent.LockConfirmed,
+            OccurredAt = domainEvent.OccurredAt,
+        };
+    }
+}
+
+/// <summary>The compensating lock after a late unlock ack (§9.2.6) and the lock at the end of a ride travel like the unlock: Outbox → Telemetry.</summary>
 internal sealed class LockRequestedMapper : DomainEventMapper<LockRequestedDomainEvent>
 {
     protected override IIntegrationEvent Map(LockRequestedDomainEvent domainEvent)

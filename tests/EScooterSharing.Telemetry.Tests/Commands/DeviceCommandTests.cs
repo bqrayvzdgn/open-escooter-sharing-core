@@ -142,6 +142,45 @@ public sealed class DeviceCommandTests
         command.Status.ShouldBe(DeviceCommandStatus.Acknowledged);
     }
 
+    [Fact]
+    public void DeferWhileMoving_ForALock_KeepsItOpenAndAsksAgainLater()
+    {
+        var command = NewLock(TimeSpan.FromHours(1));
+        command.MarkSent(Now, Policy);
+
+        var deferred = command.DeferWhileMoving(DeviceCommandResults.Rejected, DeviceCommandRejections.Moving, Now, TimeSpan.FromSeconds(5));
+
+        deferred.ShouldBeTrue();
+        command.IsOpen.ShouldBeTrue();
+        command.Attempts.ShouldBe(0);
+        command.NextAttemptAt.ShouldBe(Now.AddSeconds(5));
+        command.DomainEvents.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(DeviceCommandTypes.Unlock, DeviceCommandRejections.Moving)]
+    [InlineData(DeviceCommandTypes.Lock, DeviceCommandRejections.Expired)]
+    public void DeferWhileMoving_ForAnyOtherRefusal_IsNotDeferred(string type, string reason)
+    {
+        var command = DeviceCommand.Request(Guid.CreateVersion7(), Guid.CreateVersion7(), type, null, Now.AddHours(1), null, null, Now);
+
+        command.DeferWhileMoving(DeviceCommandResults.Rejected, reason, Now, TimeSpan.FromSeconds(5)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Withdraw_WhenOpen_ClosesItWithoutTellingTheSender()
+    {
+        var command = NewLock(TimeSpan.FromHours(1));
+
+        command.Withdraw();
+
+        command.IsOpen.ShouldBeFalse();
+        command.DomainEvents.ShouldBeEmpty();
+    }
+
+    private static DeviceCommand NewLock(TimeSpan expiresIn) =>
+        DeviceCommand.Request(Guid.CreateVersion7(), Guid.CreateVersion7(), DeviceCommandTypes.Lock, null, Now + expiresIn, null, null, Now);
+
     private static DeviceCommand NewCommand(TimeSpan expiresIn) =>
         DeviceCommand.Request(Guid.CreateVersion7(), Guid.CreateVersion7(), DeviceCommandTypes.Unlock, null, Now + expiresIn, null, null, Now);
 }

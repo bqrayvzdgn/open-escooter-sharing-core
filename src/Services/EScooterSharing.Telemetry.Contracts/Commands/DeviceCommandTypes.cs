@@ -29,6 +29,12 @@ public static class DeviceCommandRejections
     /// <summary>The command reached the device after its <c>expiresAt</c>; it was not executed.</summary>
     public const string Expired = "expired";
 
+    /// <summary>
+    /// A <c>lock</c> refused because the scooter is moving (FR-DV-07). Not an answer to the command: it stays open and
+    /// is sent again, and the device does not remember having refused it.
+    /// </summary>
+    public const string Moving = "moving";
+
     public const string UnknownType = "unknown_type";
 
     public const string InvalidArguments = "invalid_arguments";
