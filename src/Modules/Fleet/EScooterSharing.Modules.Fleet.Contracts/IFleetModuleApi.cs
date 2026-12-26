@@ -13,6 +13,8 @@ public interface IFleetModuleApi
 /// <param name="State">The MDS vehicle state in snake_case, e.g. <c>available</c>, <c>on_trip</c>.</param>
 /// <param name="IsAvailable">True only in the MDS <c>available</c> state: rentable right now.</param>
 /// <param name="LastLocation">Null until the device has reported a position.</param>
+/// <param name="IsLocked">The lock as the device last reported it; null until it has.</param>
+/// <param name="AccuracyM">GPS accuracy radius of <paramref name="LastLocation"/> in metres; null if unknown.</param>
 public sealed record VehicleSnapshot(
     VehicleId Id,
     VehicleTypeId VehicleTypeId,
@@ -20,4 +22,6 @@ public sealed record VehicleSnapshot(
     string State,
     bool IsAvailable,
     GeoPoint? LastLocation,
-    DateTimeOffset? LastSeenAt);
+    DateTimeOffset? LastSeenAt,
+    bool? IsLocked,
+    double? AccuracyM);

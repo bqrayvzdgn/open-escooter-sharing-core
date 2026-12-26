@@ -24,6 +24,8 @@ internal sealed class FleetModuleApi(FleetDbContext db) : IFleetModuleApi
                 JsonNamingPolicy.SnakeCaseLower.ConvertName(vehicle.State.ToString()),
                 vehicle.State == VehicleState.Available,
                 vehicle.LastLocation,
-                vehicle.LastSeenAt);
+                vehicle.LastSeenAt,
+                vehicle.IsLocked,
+                vehicle.LastAccuracyM);
     }
 }

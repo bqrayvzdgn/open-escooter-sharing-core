@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using EScooterSharing.BuildingBlocks.Infrastructure.Messaging.Inbox;
 using EScooterSharing.Modules.Fleet.Contracts;
+using EScooterSharing.Modules.Fleet.Domain;
 using EScooterSharing.Modules.Fleet.Infrastructure;
 using EScooterSharing.Modules.Fleet.Infrastructure.Geo;
 using EScooterSharing.Telemetry.Contracts.Vehicles;
@@ -38,7 +39,10 @@ internal sealed partial class VehiclePositionChangedConsumer(
             return;
         }
 
-        var result = vehicle.ReportLocation(message.Location, message.BatteryPct, message.DeviceTs, Source);
+        var fix = message is { Epoch: { } epoch, Seq: { } seq }
+            ? new DeviceFix(epoch, seq, IsLocked: !message.IsOnTrip, message.AccuracyM)
+            : null;
+        var result = vehicle.ReportLocation(message.Location, message.BatteryPct, message.DeviceTs, Source, fix);
         if (result.IsFailure)
         {
             LogRejected(logger, message.VehicleId, result.Error.Code);

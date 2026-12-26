@@ -42,6 +42,10 @@ internal sealed class VehicleConfiguration : IEntityTypeConfiguration<Vehicle>
             .HasConversion<GeoPointToPointConverter>()
             .HasColumnType(GeoPointToPointConverter.ColumnType);
         builder.Property(v => v.BatteryPct);
+        builder.Property(v => v.IsLocked);
+        builder.Property(v => v.LastAccuracyM);
+        builder.Property(v => v.LastEpoch);
+        builder.Property(v => v.LastSeq);
 
         // The history is part of the aggregate so a transition and its history row are saved together, but it is
         // never loaded: the vehicle only appends to it. A same-schema foreign key keeps orphan rows impossible.
