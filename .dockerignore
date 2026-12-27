@@ -6,5 +6,7 @@
 .git/
 deploy/
 OESC/
+aidlc/
+.claude/
 *.md
 !README.md

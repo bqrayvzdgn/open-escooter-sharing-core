@@ -30,6 +30,13 @@ Arayüzler: Swagger `:8080/swagger`, Aspire Dashboard `:18888`, RabbitMQ `:15672
 6. Yeni NuGet paketi (veya Helm chart, Terraform provider) eklemeden önce gerekçesini PR açıklamasına yaz; lisansını kontrol et (aşağıya bak).
 7. Emin olmadığın bir domain kuralında (MDS geçişi, GBFS alanı) uydurma; spesifikasyona bak veya sor.
 
+## AI-DLC
+Yeni geliştirme işleri [AI-DLC](https://github.com/awslabs/aidlc-workflows) akışıyla yürür: repoda açılmış bir Claude Code oturumunda `/aidlc <iş tanımı>`. Motor `.claude/` altındadır (2.12.0, MIT-0, Bun 1.4.4+ gerekir; elle düzenlenmez), proje kuralları `aidlc/spaces/default/memory/project.md`'dedir.
+- `.claude/settings.json`'dan AI-DLC'nin dosya düzenleme, Task ve WebSearch için hazır verdiği izinler çıkarıldı (`.claude/CLAUDE.md` hâlâ onlardan söz eder); güncellemede geri eklenmez.
+- Bu dosyadaki kurallar AI-DLC'nin varsayılanlarından önce gelir.
+- `aidlc/` işin çalışma kaydıdır ve "kök dizine doküman eklenmez" kuralının tek istisnasıdır. Kalıcı kararlar yine `OESC/design/`'a yazılır.
+- AI-DLC kapılarını yalnızca proje sahibi onaylar; hook'lar taklit edilmez, elle çalıştırılmaz.
+
 ## Mimari kurallar (ihlal = CI kırılır)
 - Bir modül yalnızca `BuildingBlocks.*` ve **diğer modüllerin `.Contracts` projelerine** referans verebilir. Başka bir modülün implementasyon projesine referans **yasak**.
 - `EScooterSharing.Telemetry` monolitin hiçbir projesine referans vermez; sadece `BuildingBlocks` ve `Telemetry.Contracts`.
