@@ -9,7 +9,7 @@ It is built as a .NET 10 modular monolith (`Identity`, `Fleet`, `Zones`, `Rental
 `Notifications`), a separate MQTT `Telemetry` service and a scooter `Simulator`.
 
 > Status: work in progress. The **MVP** works on the simulator (find, rent, end a ride and get charged); it is a demonstration, not something to operate yet.
-> The design (in Turkish) lives in [OESC/design/](OESC/design/01-vision.md); [ARCHITECTURE.md](OESC/history/ARCHITECTURE.md) is the history of the current code; coding rules in [CLAUDE.md](CLAUDE.md).
+> The design (in Turkish) lives in [docs/design/](docs/design/01-vision.md); [ARCHITECTURE.md](ARCHITECTURE.md) is the history of the current code; coding rules in [CLAUDE.md](CLAUDE.md).
 
 ## What the core covers
 
@@ -42,7 +42,7 @@ in-cluster monitoring (OTel Collector, Prometheus, Grafana, Loki, Tempo) with da
 ## What this project demonstrates
 
 Each area counts as done only when it has working code, tests and a written explanation.
-Full table (in Turkish): [OESC/design/competency.md](OESC/design/competency.md).
+Full table (in Turkish): [docs/design/competency.md](docs/design/competency.md).
 
 | Area | How | Status |
 |---|---|---|
