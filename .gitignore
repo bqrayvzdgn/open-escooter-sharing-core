@@ -487,6 +487,3 @@ deploy/.env
 
 # Simulator device state when run locally (dotnet run)
 simulator-state/
-
-# Obsidian settings of the vault are per machine
-OESC/.obsidian/
