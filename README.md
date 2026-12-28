@@ -30,12 +30,11 @@ multiple operators/cities (single operator; the data model does not block extend
 ## Stack
 
 **In use:** .NET 10 · ASP.NET Core Minimal API · JWT + refresh tokens · PostgreSQL 17 + EF Core 10 ·
-RabbitMQ + MassTransit 8 · hand-written Outbox/Inbox · Redis GEO · PostGIS + NetTopologySuite · OpenTelemetry → Aspire Dashboard ·
-MQTT 5 device auth + per-device ACLs (Mosquitto 2.1 Dynamic Security + MQTTnet) ·
+RabbitMQ + MassTransit 8 · hand-written Outbox/Inbox · Redis GEO · PostGIS + NetTopologySuite (nearby search, zone queries) · GBFS v3 zone import · OpenTelemetry → Aspire Dashboard ·
+MQTT 5 telemetry ingestion, device commands, device auth + per-device ACLs (Mosquitto 2.1 Dynamic Security + MQTTnet) ·
 xUnit + Shouldly + Testcontainers + Respawn + NetArchTest · Docker Compose · GitHub Actions.
 
-**Planned:** PostGIS zone queries · MQTT telemetry ingestion and device commands · GBFS v3 ·
-role-based authorization + rate limiting · k6 load tests · test coverage · Kubernetes (kind) + Helm ·
+**Planned:** role-based authorization + rate limiting · k6 load tests · test coverage · Kubernetes (kind) + Helm ·
 Terraform · Trivy image scanning · continuous deployment ·
 in-cluster monitoring (OTel Collector, Prometheus, Grafana, Loki, Tempo) with dashboards and alerts · SignalR · API gateway · TimescaleDB · Kafka (ADR-025).
 
