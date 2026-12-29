@@ -3,9 +3,9 @@ using EScooterSharing.BuildingBlocks.Contracts;
 namespace EScooterSharing.Modules.Fleet.Contracts;
 
 /// <summary>
-/// A vehicle moved between MDS states. States and the event type are MDS snake_case strings
-/// (<c>available</c>, <c>on_trip</c>, <c>trip_start</c>), so consumers need no Fleet types to read them.
-/// Rentals builds its availability read model from it. The schema only ever grows (a change needs a V2).
+/// Bir araç MDS durumları arasında geçiş yaptı. Durumlar ve event tipi, MDS'in snake_case string'leridir
+/// (<c>available</c>, <c>on_trip</c>, <c>trip_start</c>); tüketiciler bunları okumak için Fleet tiplerine ihtiyaç duymaz.
+/// Rentals uygunluk okuma modelini bundan kurar. Şema yalnızca büyür (bir değişiklik V2 gerektirir).
 /// </summary>
 public sealed record VehicleStateChanged : IntegrationEvent
 {
@@ -15,9 +15,9 @@ public sealed record VehicleStateChanged : IntegrationEvent
 
     public required string To { get; init; }
 
-    /// <summary>The MDS <c>event_type</c> behind the change.</summary>
+    /// <summary>Değişikliğe yol açan MDS <c>event_type</c> değeri.</summary>
     public required string EventType { get; init; }
 
-    /// <summary>When the change happened; equal to <see cref="IntegrationEvent.OccurredAt"/> today.</summary>
+    /// <summary>Değişikliğin olduğu an; bugün <see cref="IntegrationEvent.OccurredAt"/> ile aynı.</summary>
     public required DateTimeOffset At { get; init; }
 }

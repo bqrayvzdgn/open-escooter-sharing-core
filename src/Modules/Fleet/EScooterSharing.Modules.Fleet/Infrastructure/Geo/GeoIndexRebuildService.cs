@@ -6,13 +6,13 @@ using StackExchange.Redis;
 namespace EScooterSharing.Modules.Fleet.Infrastructure.Geo;
 
 /// <summary>
-/// Rebuilds the Redis map from PostgreSQL once while the host starts (registered after migrations and seed).
-/// This is what makes Redis safe to lose: a restart, an empty Redis or missed events are all repaired here.
+/// Host başlarken Redis haritasını PostgreSQL'den bir kez yeniden kurar (migration ve seed'den sonra kaydedilir).
+/// Redis'i kaybetmeyi güvenli yapan budur: yeniden başlatma, boş Redis ya da kaçırılan event'ler burada onarılır.
 /// </summary>
 /// <remarks>
-/// A state change that is consumed while the rebuild runs can be overwritten by the slightly older snapshot; the
-/// next change of that vehicle, or the next restart, corrects it. Accepted because Redis is only a read copy
-/// (ARCHITECTURE.md §12).
+/// Yeniden kurma sürerken tüketilen bir durum değişikliğinin üzerine biraz daha eski olan anlık görüntü yazılabilir;
+/// o aracın bir sonraki değişikliği ya da bir sonraki yeniden başlatma bunu düzeltir. Redis yalnızca bir okuma
+/// kopyası olduğu için kabul edildi (ARCHITECTURE.md §12).
 /// </remarks>
 internal sealed partial class GeoIndexRebuildService(IServiceScopeFactory scopeFactory, ILogger<GeoIndexRebuildService> logger) : IHostedService
 {
@@ -26,7 +26,7 @@ internal sealed partial class GeoIndexRebuildService(IServiceScopeFactory scopeF
         }
         catch (Exception ex) when (ex is RedisException or RedisTimeoutException)
         {
-            // Without Redis the nearby search falls back to PostGIS; the app must still start.
+            // Redis yoksa yakın araç araması PostGIS'e düşer; uygulama yine de başlamalı.
             LogRedisUnavailable(logger, ex);
         }
     }

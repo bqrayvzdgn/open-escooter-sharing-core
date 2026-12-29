@@ -3,8 +3,8 @@ using EScooterSharing.BuildingBlocks.Contracts;
 namespace EScooterSharing.Modules.Fleet.Contracts;
 
 /// <summary>
-/// A vehicle joined the fleet. Telemetry creates the device credentials from it and Rentals adds it to its
-/// read model. The schema only ever grows: fields may be added, never removed or renamed (that needs a V2).
+/// Filoya bir araç katıldı. Telemetry bundan cihazın kimlik bilgilerini oluşturur, Rentals da aracı kendi okuma
+/// modeline ekler. Şema yalnızca büyür: alan eklenebilir, asla silinmez ya da yeniden adlandırılmaz (bunun için V2 gerekir).
 /// </summary>
 public sealed record VehicleRegistered : IntegrationEvent
 {

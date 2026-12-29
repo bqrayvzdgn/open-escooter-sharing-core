@@ -7,14 +7,14 @@ using EScooterSharing.Modules.Fleet.Infrastructure.Geo;
 namespace EScooterSharing.Modules.Fleet.IntegrationEventHandlers;
 
 /// <summary>
-/// Queue: <c>fleet.vehicle-state-changed</c>. Fleet consumes its own event to keep the Redis map in step: a vehicle
-/// that becomes <c>available</c> appears on it, any other state takes it off.
+/// Kuyruk: <c>fleet.vehicle-state-changed</c>. Fleet, Redis haritasını güncel tutmak için kendi event'ini tüketir:
+/// <c>available</c> olan araç haritada görünür, başka her durum onu haritadan çıkarır.
 /// </summary>
 /// <remarks>
-/// Why an event and not a Redis write right after <c>SaveChanges</c>? The Outbox guarantees the event is published
-/// once the state change has committed, even if the process dies a moment later; a direct write could be lost or
-/// could run for a change that then rolled back. If this message arrives twice, the Inbox skips the second copy,
-/// and even without it the projection reads the current row, so the result would be the same.
+/// Neden <c>SaveChanges</c>'ten hemen sonra Redis'e yazmak yerine event? Outbox, durum değişikliği commit edildikten
+/// sonra event'in yayınlanacağını garanti eder, süreç bir an sonra ölse bile; doğrudan yazma kaybolabilir ya da
+/// sonradan geri alınan bir değişiklik için çalışabilirdi. Bu mesaj iki kez gelirse Inbox ikinci kopyayı atlar;
+/// Inbox olmasa bile projeksiyon güncel satırı okuduğu için sonuç aynı olurdu.
 /// </remarks>
 internal sealed class VehicleStateChangedConsumer(
     FleetDbContext dbContext,
@@ -27,7 +27,7 @@ internal sealed class VehicleStateChangedConsumer(
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        // A Redis failure throws, the Inbox row rolls back and MassTransit retries the message.
+        // Redis hatası exception fırlatır, Inbox satırı geri alınır ve MassTransit mesajı tekrar dener.
         return projection.ProjectAsync(new VehicleId(message.VehicleId), cancellationToken);
     }
 }

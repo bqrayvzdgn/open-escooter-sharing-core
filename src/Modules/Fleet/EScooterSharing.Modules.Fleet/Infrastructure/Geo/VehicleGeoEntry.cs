@@ -3,8 +3,8 @@ using EScooterSharing.Modules.Fleet.Contracts;
 
 namespace EScooterSharing.Modules.Fleet.Infrastructure.Geo;
 
-/// <summary>What the geo index stores about one available vehicle.</summary>
+/// <summary>Geo index'in müsait bir araç hakkında sakladıkları.</summary>
 internal sealed record VehicleGeoEntry(VehicleId VehicleId, VehicleTypeId VehicleTypeId, string Code, int? BatteryPct, GeoPoint Location);
 
-/// <summary>One search hit, closest first; <see cref="DistanceM"/> is measured from the search centre.</summary>
+/// <summary>Tek bir arama sonucu, en yakın önce; <see cref="DistanceM"/> arama merkezinden ölçülür.</summary>
 internal sealed record NearbyVehicle(VehicleId VehicleId, VehicleTypeId VehicleTypeId, string Code, int? BatteryPct, GeoPoint Location, double DistanceM);

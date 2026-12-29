@@ -17,7 +17,7 @@ namespace EScooterSharing.Modules.Fleet.Infrastructure.Migrations
                 table: "vehicles",
                 type: "boolean",
                 nullable: false,
-                // Existing vehicles have not lost their connection, so they start out contactable.
+                // Mevcut araçların bağlantısı kopmadı, bu yüzden ulaşılabilir olarak başlarlar.
                 defaultValue: true);
 
             migrationBuilder.AddColumn<string>(

@@ -10,13 +10,13 @@ using EScooterSharing.Telemetry.Contracts.Vehicles;
 namespace EScooterSharing.Modules.Fleet.IntegrationEventHandlers;
 
 /// <summary>
-/// Queue: <c>fleet.vehicle-position-changed</c>. Moves the vehicle to its reported position and keeps the Redis
-/// "nearby" map in step (§12, K20).
+/// Kuyruk: <c>fleet.vehicle-position-changed</c>. Aracı bildirilen konuma taşır ve Redis'teki "yakındakiler"
+/// haritasını güncel tutar (§12, K20).
 /// </summary>
 /// <remarks>
-/// If this message arrives twice, the Inbox skips the second copy. If an older position arrives after a newer one,
-/// <c>Vehicle.ReportLocation</c> ignores it, and the projection reads the row rather than the event, so Redis always
-/// ends up matching the database.
+/// Bu mesaj iki kez gelirse Inbox ikinci kopyayı atlar. Eski bir konum yenisinden sonra gelirse
+/// <c>Vehicle.ReportLocation</c> onu yok sayar; projeksiyon da event'i değil satırı okuduğu için Redis sonunda
+/// her zaman veritabanıyla aynı olur.
 /// </remarks>
 internal sealed partial class VehiclePositionChangedConsumer(
     FleetDbContext dbContext,
@@ -49,8 +49,8 @@ internal sealed partial class VehiclePositionChangedConsumer(
             return;
         }
 
-        // Save inside the open transaction so the projection reads the new row; a Redis failure throws, everything
-        // rolls back and MassTransit retries.
+        // Projeksiyon yeni satırı okusun diye açık transaction içinde kaydet; Redis hatası exception fırlatır, her şey
+        // geri alınır ve MassTransit tekrar dener.
         await DbContext.SaveChangesAsync(cancellationToken);
         await projection.ProjectAsync(vehicleId, cancellationToken);
     }

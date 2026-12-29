@@ -13,21 +13,21 @@ internal sealed record VehicleStateChangedDomainEvent(
     VehicleEventType EventType,
     DateTimeOffset OccurredAt) : IDomainEvent;
 
-/// <summary>What a device said about itself alongside a position.</summary>
-/// <param name="Epoch">Boot counter; with <paramref name="Seq"/> it orders the device's reports.</param>
-/// <param name="Seq">Message counter within one boot.</param>
+/// <summary>Cihazın bir konumla birlikte kendisi hakkında söyledikleri.</summary>
+/// <param name="Epoch">Açılış sayacı; <paramref name="Seq"/> ile birlikte cihazın raporlarını sıralar.</param>
+/// <param name="Seq">Tek bir açılış içindeki mesaj sayacı.</param>
 internal sealed record DeviceFix(long Epoch, long Seq, bool IsLocked, double AccuracyM);
 
 /// <summary>
-/// A scooter in the fleet. <see cref="Code"/> is the human-readable label printed on the vehicle (<c>KDK-0001</c>);
-/// <see cref="Entity{TId}.Id"/> is what other modules store.
+/// Filodaki bir scooter. <see cref="Code"/> aracın üstüne basılı, insanın okuyabildiği etikettir (<c>KDK-0001</c>);
+/// diğer modüllerin sakladığı ise <see cref="Entity{TId}.Id"/>'dir.
 /// </summary>
 internal sealed class Vehicle : AggregateRoot<VehicleId>
 {
-    /// <summary>Also the width of the database column.</summary>
+    /// <summary>Aynı zamanda veritabanı sütununun genişliği.</summary>
     public const int MaxCodeLength = 16;
 
-    // Only new rows are ever added; EF inserts them on save. The history is never loaded with the vehicle.
+    // Yalnızca yeni satır eklenir; EF bunları kayıtta ekler. Geçmiş, araçla birlikte asla yüklenmez.
     private readonly List<VehicleStateTransition> _stateHistory = [];
 
     private Vehicle(VehicleId id, string code, VehicleTypeId vehicleTypeId, VehicleState state, DateTimeOffset registeredAt)
@@ -49,49 +49,49 @@ internal sealed class Vehicle : AggregateRoot<VehicleId>
 
     public DateTimeOffset RegisteredAt { get; private set; }
 
-    /// <summary>The MDS event behind the current <see cref="State"/>; <c>null</c> until the first transition.</summary>
+    /// <summary>Şu anki <see cref="State"/>'e yol açan MDS event'i; ilk geçişe kadar <c>null</c>.</summary>
     public VehicleEventType? LastEventType { get; private set; }
 
-    /// <summary>Where a <see cref="VehicleEventType.CommsRestored"/> returns to; set only while <c>non_contactable</c>.</summary>
+    /// <summary><see cref="VehicleEventType.CommsRestored"/> gelince dönülecek durum; yalnızca <c>non_contactable</c> iken dolu.</summary>
     public VehicleState? StateBeforeCommsLost { get; private set; }
 
     /// <summary>
-    /// Tracked apart from <see cref="State"/> because a vehicle on a trip stays <c>on_trip</c> when its connection
-    /// drops (ARCHITECTURE.md §5): the trip goes on, only this flag turns <c>false</c>.
+    /// <see cref="State"/>'ten ayrı tutulur, çünkü yolculuktaki bir araç bağlantısı kopsa da <c>on_trip</c> kalır
+    /// (ARCHITECTURE.md §5): yolculuk sürer, yalnızca bu bayrak <c>false</c> olur.
     /// </summary>
     public bool IsContactable { get; private set; } = true;
 
     public DateTimeOffset? LastSeenAt { get; private set; }
 
-    /// <summary>Where the device last said it was; <c>null</c> until its first report.</summary>
+    /// <summary>Cihazın en son bildirdiği konum; ilk rapora kadar <c>null</c>.</summary>
     public GeoPoint? LastLocation { get; private set; }
 
-    /// <summary>0-100; <c>null</c> until the first report.</summary>
+    /// <summary>0-100; ilk rapora kadar <c>null</c>.</summary>
     public int? BatteryPct { get; private set; }
 
-    /// <summary>The lock as the device last reported it; <c>null</c> until a device report.</summary>
+    /// <summary>Cihazın son bildirdiği kilit durumu; cihazdan rapor gelene kadar <c>null</c>.</summary>
     public bool? IsLocked { get; private set; }
 
-    /// <summary>GPS accuracy radius of <see cref="LastLocation"/> in metres; <c>null</c> when no device said.</summary>
+    /// <summary><see cref="LastLocation"/> için metre cinsinden GPS doğruluk yarıçapı; cihaz söylemediyse <c>null</c>.</summary>
     public double? LastAccuracyM { get; private set; }
 
-    /// <summary>Boot counter of the newest device report applied.</summary>
+    /// <summary>Uygulanan en yeni cihaz raporunun açılış sayacı.</summary>
     public long? LastEpoch { get; private set; }
 
-    /// <summary>Message counter of the newest device report applied.</summary>
+    /// <summary>Uygulanan en yeni cihaz raporunun mesaj sayacı.</summary>
     public long? LastSeq { get; private set; }
 
-    /// <summary>Only the transitions made since the vehicle was loaded; the full history stays in the database.</summary>
+    /// <summary>Yalnızca araç yüklendikten sonra yapılan geçişler; tam geçmiş veritabanında durur.</summary>
     public IReadOnlyCollection<VehicleStateTransition> StateHistory => _stateHistory.AsReadOnly();
 
-    /// <summary>Codes are compared case-insensitively, so they are stored in one canonical form.</summary>
+    /// <summary>Kodlar büyük/küçük harfe bakılmadan karşılaştırılır, bu yüzden tek bir standart biçimde saklanır.</summary>
     public static string NormalizeCode(string code)
     {
         ArgumentNullException.ThrowIfNull(code);
         return code.Trim().ToUpperInvariant();
     }
 
-    /// <summary>A new vehicle starts in MDS <c>unknown</c>: nothing is known until the device reports in.</summary>
+    /// <summary>Yeni araç MDS <c>unknown</c> durumunda başlar: cihaz rapor verene kadar hiçbir şey bilinmez.</summary>
     public static Result<Vehicle> Register(string code, VehicleTypeId vehicleTypeId, DateTimeOffset now)
     {
         var normalizedCode = NormalizeCode(code ?? string.Empty);
@@ -110,15 +110,15 @@ internal sealed class Vehicle : AggregateRoot<VehicleId>
         return vehicle;
     }
 
-    /// <summary>Takes the vehicle into or out of the operator's offer. Field tasks (step 12) drive this.</summary>
+    /// <summary>Aracı operatörün sunduğu araçlar arasına alır ya da çıkarır. Bunu saha görevleri (12. adım) kullanacak.</summary>
     public void ChangeServiceStatus(ServiceStatus status) => ServiceStatus = status;
 
     /// <summary>
-    /// Applies an MDS event. A pair that is not in the §5 state machine is refused with
-    /// <see cref="FleetErrors.InvalidStateTransition"/> and changes nothing.
+    /// Bir MDS event'i uygular. §5'teki durum makinesinde olmayan bir çift
+    /// <see cref="FleetErrors.InvalidStateTransition"/> ile reddedilir ve hiçbir şey değişmez.
     /// </summary>
-    /// <param name="source">Who asked for the change (<c>rentals</c>, <c>telemetry</c> ...), kept in the history.</param>
-    /// <param name="correlationId">The ID tying the change to its cause, e.g. the rental.</param>
+    /// <param name="source">Değişikliği kimin istediği (<c>rentals</c>, <c>telemetry</c> ...); geçmişte saklanır.</param>
+    /// <param name="correlationId">Değişikliği sebebine bağlayan ID, ör. kiralama.</param>
     public Result Apply(VehicleEventType eventType, DateTimeOffset at, string source, Guid? correlationId = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(source);
@@ -138,15 +138,15 @@ internal sealed class Vehicle : AggregateRoot<VehicleId>
     }
 
     /// <summary>
-    /// Records a position report from the device. The first report of a new vehicle is the MDS <c>located</c>
-    /// event (<c>unknown → available</c>); later reports only move the vehicle and never change its state.
-    /// Telemetry's throttled <c>VehiclePositionChanged</c> (2.3) and the dev seed call this.
+    /// Cihazdan gelen bir konum raporunu kaydeder. Yeni bir aracın ilk raporu MDS <c>located</c> event'idir
+    /// (<c>unknown → available</c>); sonraki raporlar yalnızca aracı taşır, durumunu asla değiştirmez.
+    /// Telemetry'nin seyreltilmiş <c>VehiclePositionChanged</c> event'i (2.3) ve geliştirme seed'i bunu çağırır.
     /// </summary>
     /// <remarks>
-    /// A report older than the last one is ignored: events can arrive out of order (Outbox retries, redelivery), and
-    /// an old position must not overwrite a newer one. "Older" is decided by the device's <c>(epoch, seq)</c>, not its
-    /// clock: the clock may jump, a boot counter and a per-boot counter only grow. Without a <paramref name="fix"/>
-    /// (the dev seed) only the time is there to compare.
+    /// Sonuncudan eski bir rapor yok sayılır: event'ler sırasız gelebilir (Outbox tekrar denemesi, yeniden teslim) ve
+    /// eski bir konum yenisinin üzerine yazmamalı. "Eski" olmaya cihazın saati değil <c>(epoch, seq)</c> çifti karar
+    /// verir: saat ileri geri sıçrayabilir, açılış sayacı ve açılış içi sayaç yalnızca artar. <paramref name="fix"/>
+    /// yoksa (geliştirme seed'i) karşılaştırılacak tek şey zamandır.
     /// </remarks>
     public Result ReportLocation(GeoPoint location, int batteryPct, DateTimeOffset at, string source, DeviceFix? fix = null)
     {
@@ -189,7 +189,7 @@ internal sealed class Vehicle : AggregateRoot<VehicleId>
 
     private Result LoseComms(DateTimeOffset at, string source, Guid? correlationId)
     {
-        // MDS does not end a trip when the connection drops, and neither do we: the rider is still riding.
+        // Bağlantı kopunca MDS yolculuğu bitirmez, biz de bitirmeyiz: sürücü hâlâ sürüyor.
         if (State == VehicleState.OnTrip && IsContactable)
         {
             IsContactable = false;

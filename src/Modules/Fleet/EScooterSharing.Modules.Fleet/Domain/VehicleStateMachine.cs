@@ -3,14 +3,14 @@ using System.Collections.Frozen;
 namespace EScooterSharing.Modules.Fleet.Domain;
 
 /// <summary>
-/// The MDS transition table from ARCHITECTURE.md §5 as data: (current state, event) → next state. Keeping it in
-/// one table means the diagram and the code can be compared line by line, and the tests can enumerate every
-/// pair that is <em>not</em> in it.
+/// ARCHITECTURE.md §5'teki MDS geçiş tablosunun veri hâli: (şu anki durum, event) → sonraki durum. Tek bir tabloda
+/// tutmak, diyagramla kodun satır satır karşılaştırılabilmesini ve testlerin tabloda <em>olmayan</em> her çifti
+/// tek tek gezebilmesini sağlar.
 /// </summary>
 /// <remarks>
-/// <see cref="VehicleEventType.CommsLost"/> and <see cref="VehicleEventType.CommsRestored"/> are not in the table:
-/// their target depends on the vehicle (the state before the connection dropped), so <see cref="Vehicle"/>
-/// handles them itself.
+/// <see cref="VehicleEventType.CommsLost"/> ve <see cref="VehicleEventType.CommsRestored"/> tabloda yok:
+/// hedefleri araca bağlı (bağlantı kopmadan önceki durum), bu yüzden onları <see cref="Vehicle"/>
+/// kendisi işler.
 /// </remarks>
 internal static class VehicleStateMachine
 {
@@ -37,7 +37,7 @@ internal static class VehicleStateMachine
             [(VehicleState.NonOperational, VehicleEventType.MaintenancePickUp)] = VehicleState.Removed,
         }.ToFrozenDictionary();
 
-    /// <summary>States a connection loss moves into <c>non_contactable</c> (and back from it on restore).</summary>
+    /// <summary>Bağlantı kopunca <c>non_contactable</c> durumuna geçen (bağlantı gelince geri dönülen) durumlar.</summary>
     public static readonly FrozenSet<VehicleState> CommsLossStates =
         new[] { VehicleState.Available, VehicleState.Reserved, VehicleState.NonOperational }.ToFrozenSet();
 }

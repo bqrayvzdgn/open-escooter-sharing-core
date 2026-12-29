@@ -18,15 +18,15 @@ using EScooterSharing.Modules.Fleet.Seeding;
 namespace EScooterSharing.Modules.Fleet;
 
 /// <summary>
-/// The only public type of the module (CLAUDE.md): the host calls <see cref="AddFleetModule"/> and
-/// <see cref="MapFleetEndpoints"/> and knows nothing else about the inside.
+/// Modülün tek public tipi (CLAUDE.md): host yalnızca <see cref="AddFleetModule"/> ve
+/// <see cref="MapFleetEndpoints"/> çağırır, içerisi hakkında başka hiçbir şey bilmez.
 /// </summary>
 public static class FleetModule
 {
-    /// <summary>Name of the module's <c>ActivitySource</c> and <c>Meter</c>; the host registers it with OpenTelemetry.</summary>
+    /// <summary>Modülün <c>ActivitySource</c> ve <c>Meter</c> adı; host bunu OpenTelemetry'ye kaydeder.</summary>
     public const string TelemetryName = "EScooterSharing.Fleet";
 
-    /// <summary>The assembly the host scans for this module's integration event consumers.</summary>
+    /// <summary>Host'un bu modülün integration event tüketicilerini bulmak için taradığı assembly.</summary>
     public static Assembly Assembly => typeof(FleetModule).Assembly;
 
     public static IHostApplicationBuilder AddFleetModule(this IHostApplicationBuilder builder)
@@ -52,8 +52,8 @@ public static class FleetModule
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        // Hosted services start in registration order: migrations, the seed, the Redis map rebuild, then the
-        // Outbox processor.
+        // Hosted service'ler kayıt sırasıyla başlar: migration'lar, seed, Redis haritasının yeniden kurulması, sonra
+        // Outbox işleyicisi.
         services.AddModuleMigrations<FleetDbContext>();
         services.AddHostedService<FleetSeedService>();
         services.AddHostedService<GeoIndexRebuildService>();
@@ -75,7 +75,7 @@ public static class FleetModule
         return builder;
     }
 
-    /// <summary>Maps <c>GET /vehicles/nearby</c>. There is no "add vehicle" endpoint yet: vehicles are only seeded (K16).</summary>
+    /// <summary><c>GET /vehicles/nearby</c> endpoint'ini bağlar. Henüz "araç ekle" endpoint'i yok: araçlar yalnızca seed ile gelir (K16).</summary>
     public static IEndpointRouteBuilder MapFleetEndpoints(this IEndpointRouteBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);

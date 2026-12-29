@@ -6,13 +6,13 @@ using EScooterSharing.BuildingBlocks.Contracts;
 namespace EScooterSharing.Modules.Fleet.Infrastructure;
 
 /// <summary>
-/// Keeps NetTopologySuite out of the domain: the domain speaks <see cref="GeoPoint"/>, the database column is a
-/// PostGIS <c>geometry(Point,4326)</c>.
+/// NetTopologySuite'i domain'den uzak tutar: domain <see cref="GeoPoint"/> konuşur, veritabanı sütunu ise PostGIS
+/// <c>geometry(Point,4326)</c> tipindedir.
 /// </summary>
 /// <remarks>
-/// NetTopologySuite (NTS) is the .NET library for geometries (points, lines, polygons); the Npgsql plugin maps its
-/// types to PostGIS columns. Watch the axis order: NTS and PostGIS use <c>X = longitude, Y = latitude</c>, the
-/// opposite of how people usually say a coordinate. SRID 4326 is the identifier of WGS84, the GPS coordinate system.
+/// NetTopologySuite (NTS), geometriler (nokta, çizgi, poligon) için .NET kütüphanesidir; Npgsql eklentisi bu
+/// tipleri PostGIS sütunlarına eşler. Eksen sırasına dikkat: NTS ve PostGIS <c>X = boylam, Y = enlem</c> kullanır,
+/// insanların koordinat söyleme sırasının tersi. SRID 4326, GPS koordinat sistemi WGS84'ün kimlik numarasıdır.
 /// </remarks>
 internal sealed class GeoPointToPointConverter() : ValueConverter<GeoPoint, Point>(
     point => ToPoint(point),

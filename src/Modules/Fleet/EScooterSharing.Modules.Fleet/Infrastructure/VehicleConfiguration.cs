@@ -6,8 +6,8 @@ using EScooterSharing.Modules.Fleet.Domain;
 namespace EScooterSharing.Modules.Fleet.Infrastructure;
 
 /// <remarks>
-/// Registration (1.2), state machine (1.3) and location (1.4) columns. <c>current_rental_id</c> from
-/// ARCHITECTURE.md §10 arrives with Rentals (4.2).
+/// Kayıt (1.2), durum makinesi (1.3) ve konum (1.4) sütunları. ARCHITECTURE.md §10'daki <c>current_rental_id</c>
+/// Rentals ile gelir (4.2).
 /// </remarks>
 internal sealed class VehicleConfiguration : IEntityTypeConfiguration<Vehicle>
 {
@@ -17,15 +17,15 @@ internal sealed class VehicleConfiguration : IEntityTypeConfiguration<Vehicle>
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        // The domain already refuses other values; the database is the last line of defence.
+        // Domain başka değerleri zaten reddeder; veritabanı son savunma hattıdır.
         builder.ToTable("vehicles", t => t.HasCheckConstraint("ck_vehicles_battery_pct", "battery_pct BETWEEN 0 AND 100"));
         builder.HasKey(v => v.Id);
 
         builder.Property(v => v.Code).HasMaxLength(Vehicle.MaxCodeLength).IsRequired();
         builder.HasIndex(v => v.Code).IsUnique().HasDatabaseName(CodeIndexName);
 
-        // Both tables live in the module's own schema, so a real foreign key is allowed here (CLAUDE.md forbids
-        // them only across schemas).
+        // İki tablo da modülün kendi şemasında, bu yüzden gerçek bir foreign key serbest (CLAUDE.md yalnızca
+        // şemalar arasında yasaklar).
         builder.HasOne<VehicleType>().WithMany().HasForeignKey(v => v.VehicleTypeId).OnDelete(DeleteBehavior.Restrict);
 
         builder.Property(v => v.State)
@@ -48,16 +48,16 @@ internal sealed class VehicleConfiguration : IEntityTypeConfiguration<Vehicle>
         builder.Property(v => v.LastEpoch);
         builder.Property(v => v.LastSeq);
 
-        // The history is part of the aggregate so a transition and its history row are saved together, but it is
-        // never loaded: the vehicle only appends to it. A same-schema foreign key keeps orphan rows impossible.
+        // Geçmiş aggregate'in parçasıdır; geçiş ve geçmiş satırı birlikte kaydedilir, ama asla
+        // yüklenmez: araç ona yalnızca ekleme yapar. Aynı şemadaki foreign key yetim satırı imkânsız kılar.
         builder.HasMany(v => v.StateHistory)
             .WithOne()
             .HasForeignKey(t => t.VehicleId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.Navigation(v => v.StateHistory).UsePropertyAccessMode(PropertyAccessMode.Field);
 
-        // xmin: PostgreSQL's hidden row version. The state machine (1.3) updates vehicles from several consumers,
-        // and this makes a lost update impossible: EF adds "WHERE xmin = <value I read>" to every UPDATE.
+        // xmin: PostgreSQL'in gizli satır sürümü. Durum makinesi (1.3) araçları birkaç tüketiciden günceller;
+        // bu, kayıp güncellemeyi imkânsız yapar: EF her UPDATE'e "WHERE xmin = <okuduğum değer>" ekler.
         builder.Property<uint>("xmin").IsRowVersion();
 
         builder.Ignore(v => v.DomainEvents);

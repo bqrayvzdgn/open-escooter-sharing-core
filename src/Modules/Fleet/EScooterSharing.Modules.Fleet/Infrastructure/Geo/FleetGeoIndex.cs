@@ -6,23 +6,23 @@ using StackExchange.Redis;
 namespace EScooterSharing.Modules.Fleet.Infrastructure.Geo;
 
 /// <summary>
-/// The Redis copy of "where are the available vehicles?" (ARCHITECTURE.md §12). It is derived data: PostgreSQL is
-/// the source of truth and <see cref="RebuildAsync"/> can recreate every key from it.
+/// "Müsait araçlar nerede?" sorusunun Redis kopyası (ARCHITECTURE.md §12). Türetilmiş veridir: doğruluk kaynağı
+/// PostgreSQL'dir ve <see cref="RebuildAsync"/> her anahtarı ondan yeniden oluşturabilir.
 /// </summary>
 /// <remarks>
-/// Redis GEO in one paragraph: a GEO set is a sorted set whose score is the member's position encoded as a
-/// 52-bit geohash. <c>GEOADD key lon lat member</c> stores a point (note: longitude first, like NTS),
-/// <c>GEOSEARCH key FROMLONLAT lon lat BYRADIUS 500 m ASC COUNT 50</c> returns the members inside the circle,
-/// closest first, with their distance. Removing a point is a plain sorted-set <c>ZREM</c>. One set per vehicle
-/// type keeps a "scooters only" search from scanning other types.
+/// Tek paragrafta Redis GEO: GEO set, skoru üyenin konumu olan (52 bit geohash olarak kodlanmış) bir sorted
+/// set'tir. <c>GEOADD key lon lat member</c> bir nokta saklar (dikkat: NTS gibi önce boylam),
+/// <c>GEOSEARCH key FROMLONLAT lon lat BYRADIUS 500 m ASC COUNT 50</c> dairenin içindeki üyeleri, en yakın önce,
+/// mesafeleriyle döndürür. Bir noktayı silmek düz bir sorted set <c>ZREM</c>'idir. Her araç tipi için ayrı bir set
+/// tutulur; böylece "yalnızca scooter" araması diğer tipleri taramaz.
 /// <list type="bullet">
-/// <item><c>fleet:geo:available:{vehicleTypeId}</c> — GEO set of available vehicles.</item>
-/// <item><c>fleet:vehicle:{vehicleId}</c> — hash with the listing fields (<c>code</c>, <c>battery_pct</c>).</item>
-/// <item><c>fleet:geo:type_ids</c> — set of type ids that have a GEO set, so a search without a type knows which
-/// sets to read.</item>
+/// <item><c>fleet:geo:available:{vehicleTypeId}</c> — müsait araçların GEO set'i.</item>
+/// <item><c>fleet:vehicle:{vehicleId}</c> — listeleme alanlarını tutan hash (<c>code</c>, <c>battery_pct</c>).</item>
+/// <item><c>fleet:geo:type_ids</c> — GEO set'i olan tip id'leri; tip verilmeyen arama hangi set'leri okuyacağını
+/// buradan bilir.</item>
 /// </list>
-/// <para>StackExchange.Redis commands take no <see cref="CancellationToken"/>; <c>WaitAsync</c> lets the caller
-/// stop waiting for them, though a command already sent still runs on the server.</para>
+/// <para>StackExchange.Redis komutları <see cref="CancellationToken"/> almaz; <c>WaitAsync</c> çağıranın beklemeyi
+/// bırakmasını sağlar, ama gönderilmiş bir komut yine de sunucuda çalışır.</para>
 /// </remarks>
 internal sealed class FleetGeoIndex(IConnectionMultiplexer redis)
 {
@@ -36,12 +36,12 @@ internal sealed class FleetGeoIndex(IConnectionMultiplexer redis)
 
     public static string VehicleKey(VehicleId vehicleId) => $"fleet:vehicle:{vehicleId.Value:D}";
 
-    /// <summary>Puts an available vehicle on the map (or moves it). Idempotent: running it twice changes nothing.</summary>
+    /// <summary>Müsait bir aracı haritaya koyar (ya da taşır). Idempotent: iki kez çalıştırmak bir şey değiştirmez.</summary>
     public async Task AddAsync(VehicleGeoEntry entry, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(entry);
 
-        // MULTI/EXEC: the three writes are applied together, so a search never sees the point without its hash.
+        // MULTI/EXEC: üç yazma birlikte uygulanır, böylece bir arama noktayı hash'i olmadan asla görmez.
         var transaction = redis.GetDatabase().CreateTransaction();
         var writes = new List<Task>
         {
@@ -53,7 +53,7 @@ internal sealed class FleetGeoIndex(IConnectionMultiplexer redis)
         await Task.WhenAll(writes).WaitAsync(cancellationToken);
     }
 
-    /// <summary>Takes a vehicle off the map. Idempotent: removing a vehicle that is not there is a no-op.</summary>
+    /// <summary>Bir aracı haritadan çıkarır. Idempotent: orada olmayan bir aracı silmek hiçbir şey yapmaz.</summary>
     public async Task RemoveAsync(VehicleId vehicleId, VehicleTypeId typeId, CancellationToken cancellationToken)
     {
         var transaction = redis.GetDatabase().CreateTransaction();
@@ -67,9 +67,9 @@ internal sealed class FleetGeoIndex(IConnectionMultiplexer redis)
     }
 
     /// <summary>
-    /// Replaces the whole index with <paramref name="availableVehicles"/>. Each set is built under a temporary key
-    /// and swapped in with <c>RENAME</c>, which is atomic: a search sees either the old set or the new one, never a
-    /// half-built or empty one.
+    /// Tüm index'i <paramref name="availableVehicles"/> ile değiştirir. Her set geçici bir anahtar altında kurulur ve
+    /// atomik olan <c>RENAME</c> ile yerine konur: arama ya eski set'i ya yeniyi görür, asla yarım ya da boş bir set
+    /// görmez.
     /// </summary>
     public async Task RebuildAsync(IReadOnlyCollection<VehicleGeoEntry> availableVehicles, CancellationToken cancellationToken)
     {
@@ -92,7 +92,7 @@ internal sealed class FleetGeoIndex(IConnectionMultiplexer redis)
             await Task.WhenAll(writes).WaitAsync(cancellationToken);
         }
 
-        // A type that no longer has any available vehicle must not keep its old set.
+        // Artık hiç müsait aracı kalmayan bir tip, eski set'ini tutmamalı.
         var currentTypes = byType.Select(g => TypeMember(g.Key)).ToHashSet(StringComparer.Ordinal);
         foreach (var staleType in previousTypes.Except(currentTypes))
         {
@@ -110,7 +110,7 @@ internal sealed class FleetGeoIndex(IConnectionMultiplexer redis)
         await db.KeyRenameAsync(TypeIdsKey + RebuildSuffix, TypeIdsKey).WaitAsync(cancellationToken);
     }
 
-    /// <summary>Available vehicles within <paramref name="radiusM"/> metres, closest first, at most <paramref name="maxResults"/>.</summary>
+    /// <summary><paramref name="radiusM"/> metre içindeki müsait araçlar, en yakın önce, en fazla <paramref name="maxResults"/> adet.</summary>
     public async Task<IReadOnlyList<NearbyVehicle>> SearchAsync(GeoPoint center, int radiusM, VehicleTypeId? typeId, int maxResults, CancellationToken cancellationToken)
     {
         var db = redis.GetDatabase();
@@ -127,7 +127,7 @@ internal sealed class FleetGeoIndex(IConnectionMultiplexer redis)
             return hits.Select(hit => (Type: type, Hit: hit));
         });
 
-        // Each set is already sorted; merge them and keep the closest overall.
+        // Her set zaten sıralı; birleştir ve genelde en yakın olanları tut.
         var closest = (await Task.WhenAll(searches).WaitAsync(cancellationToken))
             .SelectMany(hits => hits)
             .OrderBy(x => x.Hit.Distance)
@@ -144,7 +144,7 @@ internal sealed class FleetGeoIndex(IConnectionMultiplexer redis)
             var code = details[i][0];
             if (code.IsNull || hit.Position is not { } position || hit.Distance is not { } distance)
             {
-                // Removed between the GEOSEARCH and the HMGET: it is no longer available, so leave it out.
+                // GEOSEARCH ile HMGET arasında silinmiş: artık müsait değil, dışarıda bırak.
                 continue;
             }
 

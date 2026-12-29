@@ -1,9 +1,9 @@
 namespace EScooterSharing.Modules.Fleet.Domain;
 
 /// <summary>
-/// MDS 2.0 vehicle states (ARCHITECTURE.md §5). Stored and serialized as snake_case strings
-/// (<c>non_operational</c>), the spelling MDS uses. <see cref="Unknown"/> is ours, not MDS's: the state of a
-/// freshly registered vehicle before the device reports in. Transitions live in <see cref="VehicleStateMachine"/>.
+/// MDS 2.0 araç durumları (ARCHITECTURE.md §5). MDS'in yazımıyla, snake_case string olarak saklanır ve
+/// serileştirilir (<c>non_operational</c>). <see cref="Unknown"/> MDS'in değil, bizimdir: yeni kaydedilmiş bir
+/// aracın, cihaz rapor vermeden önceki durumu. Geçişler <see cref="VehicleStateMachine"/> içinde.
 /// </summary>
 internal enum VehicleState
 {

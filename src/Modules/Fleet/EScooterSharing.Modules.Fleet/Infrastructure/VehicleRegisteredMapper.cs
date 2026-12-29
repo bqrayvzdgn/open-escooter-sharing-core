@@ -5,7 +5,7 @@ using EScooterSharing.Modules.Fleet.Domain;
 
 namespace EScooterSharing.Modules.Fleet.Infrastructure;
 
-/// <summary>Turns the module-internal domain event into the public <see cref="VehicleRegistered"/> event.</summary>
+/// <summary>Modül içi domain event'i public <see cref="VehicleRegistered"/> event'ine çevirir.</summary>
 internal sealed class VehicleRegisteredMapper : DomainEventMapper<VehicleRegisteredDomainEvent>
 {
     protected override IIntegrationEvent Map(VehicleRegisteredDomainEvent domainEvent)

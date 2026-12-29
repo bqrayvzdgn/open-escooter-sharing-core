@@ -8,8 +8,8 @@ using EScooterSharing.Modules.Fleet.Infrastructure;
 namespace EScooterSharing.Modules.Fleet;
 
 /// <summary>
-/// Reads straight from <c>fleet.vehicles</c>: the vehicle state lives only there (Redis holds positions of available
-/// vehicles, not states), so this is the one place a correct answer can come from (K29).
+/// Doğrudan <c>fleet.vehicles</c>'tan okur: araç durumu yalnızca orada tutulur (Redis durumları değil, müsait
+/// araçların konumlarını tutar), bu yüzden doğru cevabın gelebileceği tek yer burasıdır (K29).
 /// </summary>
 internal sealed class FleetModuleApi(FleetDbContext db, IOptions<FleetRentabilityOptions> rentability) : IFleetModuleApi
 {

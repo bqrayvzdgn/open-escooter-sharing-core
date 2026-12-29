@@ -1,8 +1,8 @@
 namespace EScooterSharing.Modules.Fleet.Domain;
 
 /// <summary>
-/// The parts of a vehicle that rentability depends on. The position itself is left out: it does not matter which, only
-/// that there is one.
+/// Bir aracın kiralanabilirliğini belirleyen parçaları. Konumun kendisi dışarıda bırakılır: nerede olduğu önemli
+/// değil, bir konumun var olması yeterli.
 /// </summary>
 internal sealed record VehicleReadiness(ServiceStatus ServiceStatus, bool? IsLocked, int? BatteryPct, bool HasLocation)
 {
@@ -14,15 +14,15 @@ internal sealed record VehicleReadiness(ServiceStatus ServiceStatus, bool? IsLoc
 }
 
 /// <summary>
-/// Whether a vehicle may be handed to a rider (03 §3.1): in service, not allocated, locked, charged enough and at a
-/// known location. Zone rules are checked by Rentals when a ride starts. Connection tracking is not in the MVP, so
-/// every vehicle counts as online.
+/// Bir araç sürücüye verilebilir mi (03 §3.1): hizmette, tahsis edilmemiş, kilitli, şarjı yeterli ve konumu
+/// biliniyor. Bölge kurallarını sürüş başlarken Rentals kontrol eder. Bağlantı takibi MVP'de yok, bu yüzden
+/// her araç çevrimiçi sayılır.
 /// </summary>
 internal static class Rentability
 {
     /// <summary>
-    /// Whether riders are shown the vehicle and may ask for it. A held vehicle is not in the <c>available</c> state
-    /// (the allocation commands move it), so no allocation has to be read here.
+    /// Aracın sürücülere gösterilip istenebileceğini söyler. Birinin tuttuğu araç <c>available</c> durumunda değildir
+    /// (tahsis komutları durumunu değiştirir), bu yüzden burada tahsis kaydı okumaya gerek yoktur.
     /// </summary>
     public static bool IsOffered(VehicleState state, VehicleReadiness vehicle, int minBatteryPct) =>
         state == VehicleState.Available && IsRentable(vehicle, isAllocated: false, minBatteryPct);
@@ -31,7 +31,7 @@ internal static class Rentability
     {
         ArgumentNullException.ThrowIfNull(vehicle);
 
-        // IsLocked is null until a device has reported (seeded vehicles): only a reported "unlocked" blocks.
+        // IsLocked, cihaz bildirene kadar null'dur (seed araçları): yalnızca bildirilmiş "kilit açık" engel olur.
         return !isAllocated
             && vehicle.ServiceStatus == ServiceStatus.InService
             && vehicle.IsLocked != false

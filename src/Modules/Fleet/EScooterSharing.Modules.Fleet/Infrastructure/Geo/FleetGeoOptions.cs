@@ -2,20 +2,20 @@ using System.ComponentModel.DataAnnotations;
 
 namespace EScooterSharing.Modules.Fleet.Infrastructure.Geo;
 
-/// <summary>Limits of <c>GET /vehicles/nearby</c>; bound from <c>Fleet:Geo</c> and validated at startup.</summary>
+/// <summary><c>GET /vehicles/nearby</c> sınırları; <c>Fleet:Geo</c> bölümünden okunur, açılışta doğrulanır.</summary>
 internal sealed class FleetGeoOptions
 {
     public const string SectionName = "Fleet:Geo";
 
-    /// <summary>Used when the caller sends no radius; ARCHITECTURE.md §12 uses 500 m.</summary>
+    /// <summary>Çağıran yarıçap göndermezse kullanılır; ARCHITECTURE.md §12 500 m kullanır.</summary>
     [Range(1, 50_000)]
     public int DefaultRadiusM { get; set; }
 
-    /// <summary>A larger radius is refused with 400, so one request cannot list the whole city.</summary>
+    /// <summary>Daha büyük bir yarıçap 400 ile reddedilir; böylece tek bir istek tüm şehri listeleyemez.</summary>
     [Range(1, 50_000)]
     public int MaxRadiusM { get; set; }
 
-    /// <summary>The answer holds at most this many vehicles, the closest ones.</summary>
+    /// <summary>Cevapta en fazla bu kadar araç olur, en yakın olanlar.</summary>
     [Range(1, 1_000)]
     public int MaxResults { get; set; }
 }

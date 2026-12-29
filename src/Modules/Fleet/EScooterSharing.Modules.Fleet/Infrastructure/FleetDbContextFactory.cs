@@ -5,8 +5,8 @@ using Microsoft.EntityFrameworkCore.Design;
 namespace EScooterSharing.Modules.Fleet.Infrastructure;
 
 /// <summary>
-/// Used only by <c>dotnet ef migrations add</c>, which needs a way to build the context without starting the
-/// whole application. The connection string is never opened: generating a migration only reads the model.
+/// Yalnızca <c>dotnet ef migrations add</c> kullanır; context'i tüm uygulamayı başlatmadan kurmanın bir yoluna
+/// ihtiyacı var. Bağlantı cümlesi asla açılmaz: migration üretmek yalnızca modeli okur.
 /// </summary>
 [SuppressMessage("Performance", "CA1812:Avoid uninstantiated internal classes", Justification = "Instantiated by the EF Core design-time tooling through IDesignTimeDbContextFactory.")]
 internal sealed class FleetDbContextFactory : IDesignTimeDbContextFactory<FleetDbContext>

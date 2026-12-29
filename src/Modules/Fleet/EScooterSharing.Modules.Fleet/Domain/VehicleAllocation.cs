@@ -11,7 +11,7 @@ internal readonly record struct VehicleAllocationId(Guid Value) : IStronglyTyped
     public static VehicleAllocationId From(Guid value) => new(value);
 }
 
-/// <summary>The stage of a rental's allocation: <see cref="Reserved"/> until the vehicle is unlocked.</summary>
+/// <summary>Bir kiralamanın tahsis aşaması: araç kilidi açılana kadar <see cref="Reserved"/>.</summary>
 internal enum AllocationPhase
 {
     Reserved,
@@ -19,8 +19,8 @@ internal enum AllocationPhase
 }
 
 /// <summary>
-/// Who holds a vehicle, and since when. A vehicle has at most one open allocation (a partial unique index says so);
-/// released rows stay as the record of who had it.
+/// Bir aracı kimin, ne zamandan beri tuttuğu. Bir aracın en fazla bir açık tahsisi olur (kısmi unique index bunu sağlar);
+/// bırakılan satırlar, aracın kimde olduğunun kaydı olarak kalır.
 /// </summary>
 internal sealed class VehicleAllocation : Entity<VehicleAllocationId>
 {
@@ -45,7 +45,7 @@ internal sealed class VehicleAllocation : Entity<VehicleAllocationId>
 
     public DateTimeOffset AllocatedAt { get; private set; }
 
-    /// <summary><c>null</c> while the owner still holds the vehicle.</summary>
+    /// <summary>Sahip aracı hâlâ tuttuğu sürece <c>null</c>.</summary>
     public DateTimeOffset? ReleasedAt { get; private set; }
 
     public static VehicleAllocation Create(VehicleId vehicleId, AllocationOwner owner, DateTimeOffset now) =>

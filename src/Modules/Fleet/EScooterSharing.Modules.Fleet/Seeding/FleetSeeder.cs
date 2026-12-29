@@ -12,13 +12,13 @@ using EScooterSharing.Modules.Fleet.Infrastructure;
 namespace EScooterSharing.Modules.Fleet.Seeding;
 
 /// <summary>
-/// Fills an empty development database with one vehicle type and <see cref="FleetSeedOptions.VehicleCount"/>
-/// vehicles (<c>KDK-0001</c>, <c>KDK-0002</c> ...). Vehicles are created through <see cref="Vehicle.Register"/>,
-/// exactly like a real registration, so each one publishes <see cref="VehicleRegistered"/> through the Outbox.
+/// Boş bir geliştirme veritabanını bir araç tipi ve <see cref="FleetSeedOptions.VehicleCount"/> adet araçla
+/// (<c>KDK-0001</c>, <c>KDK-0002</c> ...) doldurur. Araçlar gerçek bir kayıttaki gibi <see cref="Vehicle.Register"/>
+/// ile oluşturulur, böylece her biri Outbox üzerinden <see cref="VehicleRegistered"/> yayınlar.
 /// </summary>
 /// <remarks>
-/// Safe to run again and from several instances at once: only missing codes are added, and when two instances
-/// race for the same code the unique index lets one INSERT win while the other skips that vehicle.
+/// Tekrar ve aynı anda birden çok instance'tan çalıştırmak güvenlidir: yalnızca eksik kodlar eklenir; iki instance
+/// aynı kod için yarışırsa unique index bir INSERT'in kazanmasını sağlar, diğeri o aracı atlar.
 /// </remarks>
 internal sealed partial class FleetSeeder(
     FleetDbContext db,
@@ -28,7 +28,7 @@ internal sealed partial class FleetSeeder(
 {
     public const string VehicleTypeCode = "scooter_standing";
 
-    /// <summary>Recorded as the source of the seed's state transitions in <c>vehicle_state_history</c>.</summary>
+    /// <summary>Seed'in durum geçişlerinde <c>vehicle_state_history</c>'ye kaynak olarak yazılır.</summary>
     public const string SeedSource = "seed";
 
     public async Task SeedAsync(CancellationToken cancellationToken)
@@ -64,8 +64,8 @@ internal sealed partial class FleetSeeder(
     }
 
     /// <summary>
-    /// Gives every seeded vehicle that has never reported a position one inside the configured area. Also covers
-    /// a database seeded before step 1.4, whose vehicles have no location yet.
+    /// Hiç konum bildirmemiş her seed aracına, ayarlanan alanın içinde bir konum verir. 1.4 adımından önce seed
+    /// edilmiş, araçlarının henüz konumu olmayan veritabanlarını da kapsar.
     /// </summary>
     private async Task PlaceUnplacedVehiclesAsync(FleetSeedOptions settings, List<string> wantedCodes, CancellationToken cancellationToken)
     {
@@ -92,7 +92,7 @@ internal sealed partial class FleetSeeder(
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Another instance placed them first (xmin changed under us); its positions are just as good.
+            // Onları önce başka bir instance yerleştirdi (xmin bizden habersiz değişti); onun konumları da aynı derecede iyi.
             db.ChangeTracker.Clear();
         }
     }
@@ -111,7 +111,7 @@ internal sealed partial class FleetSeeder(
             return vehicleType.Id;
         }
 
-        // Another instance inserted it a moment ago; use theirs.
+        // Başka bir instance az önce ekledi; onunkini kullan.
         return await FindVehicleTypeIdAsync(cancellationToken)
             ?? throw new InvalidOperationException($"Vehicle type '{VehicleTypeCode}' vanished right after a unique violation.");
     }
@@ -126,8 +126,8 @@ internal sealed partial class FleetSeeder(
     }
 
     /// <summary>
-    /// One row per <c>SaveChanges</c>, so losing a race costs only that row. On a unique violation the failed
-    /// entity (and its Outbox message) is dropped from the change tracker; nothing was committed for it.
+    /// Her <c>SaveChanges</c> tek satır yazar, böylece yarışı kaybetmek yalnızca o satıra mal olur. Unique ihlalinde
+    /// başarısız entity (ve Outbox mesajı) change tracker'dan çıkarılır; onun için hiçbir şey commit edilmemiştir.
     /// </summary>
     private async Task<bool> TryInsertAsync(object entity, CancellationToken cancellationToken)
     {
@@ -144,7 +144,7 @@ internal sealed partial class FleetSeeder(
         }
     }
 
-    /// <summary>The options are validated at startup, so a domain rejection here means a programming error.</summary>
+    /// <summary>Ayarlar açılışta doğrulanır; burada domain'in reddetmesi bir programlama hatası demektir.</summary>
     private static T Expect<T>(Result<T> result) =>
         result.IsSuccess
             ? result.Value

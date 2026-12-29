@@ -8,25 +8,25 @@ using EScooterSharing.Modules.Fleet.Infrastructure.Geo;
 namespace EScooterSharing.Modules.Fleet.Features.GetNearbyVehicles;
 
 /// <summary>
-/// The same search as <see cref="FleetGeoIndex.SearchAsync"/>, answered by PostgreSQL. Used only when Redis is
-/// unreachable: slower, but always correct because it reads the source of truth.
+/// <see cref="FleetGeoIndex.SearchAsync"/> ile aynı arama, PostgreSQL tarafından cevaplanır. Yalnızca Redis'e
+/// ulaşılamadığında kullanılır: daha yavaştır ama doğruluk kaynağını okuduğu için her zaman doğrudur.
 /// </summary>
 /// <remarks>
-/// PostGIS functions used here:
+/// Burada kullanılan PostGIS fonksiyonları:
 /// <list type="bullet">
-/// <item><c>ST_MakePoint(lon, lat)</c> builds a point (longitude first); <c>ST_SetSRID(..., 4326)</c> says it is a
-/// GPS coordinate.</item>
-/// <item><c>::geography</c> switches from flat-plane maths to the earth's surface, so distances are in metres.</item>
-/// <item><c>ST_DWithin(a, b, metres)</c> is the "within radius" filter; it can use the partial GiST index
-/// <c>ix_vehicles_available_location</c> from the AddVehicleLocation migration.</item>
-/// <item><c>ST_Distance</c> gives the distance used for sorting; <c>ST_Y</c>/<c>ST_X</c> read latitude/longitude back.</item>
+/// <item><c>ST_MakePoint(lon, lat)</c> bir nokta oluşturur (önce boylam); <c>ST_SetSRID(..., 4326)</c> bunun bir
+/// GPS koordinatı olduğunu söyler.</item>
+/// <item><c>::geography</c> düz düzlem hesabından yeryüzü hesabına geçer, böylece mesafeler metre cinsindendir.</item>
+/// <item><c>ST_DWithin(a, b, metres)</c> "yarıçap içinde mi" filtresidir; AddVehicleLocation migration'ındaki
+/// kısmi GiST index'i <c>ix_vehicles_available_location</c>'ı kullanabilir.</item>
+/// <item><c>ST_Distance</c> sıralamada kullanılan mesafeyi verir; <c>ST_Y</c>/<c>ST_X</c> enlem ve boylamı geri okur.</item>
 /// </list>
-/// The query is an interpolated string, but EF turns every <c>{value}</c> into a SQL parameter: no string
-/// concatenation, no injection.
+/// Sorgu bir interpolated string'dir, ama EF her <c>{value}</c> ifadesini SQL parametresine çevirir: string
+/// birleştirme yok, SQL injection yok.
 /// </remarks>
 internal sealed class PostGisNearbyVehicles(FleetDbContext db, IOptions<FleetRentabilityOptions> rentability)
 {
-    // With the conditions below, this is Rentability.IsOffered as SQL.
+    // Aşağıdaki koşullarla birlikte bu, Rentability.IsOffered kuralının SQL hâlidir.
     private const string AvailableState = "available";
     private const string InService = "in_service";
 
@@ -65,6 +65,6 @@ internal sealed class PostGisNearbyVehicles(FleetDbContext db, IOptions<FleetRen
             r.DistanceM)).ToList();
     }
 
-    /// <summary>Column names follow the snake_case convention of the module's DbContext.</summary>
+    /// <summary>Sütun adları, modülün DbContext'indeki snake_case kuralını izler.</summary>
     internal sealed record NearbyVehicleRow(Guid VehicleId, Guid VehicleTypeId, string Code, int? BatteryPct, double Lat, double Lon, double DistanceM);
 }

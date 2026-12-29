@@ -2,42 +2,42 @@ using System.ComponentModel.DataAnnotations;
 
 namespace EScooterSharing.Modules.Fleet.Seeding;
 
-/// <summary>Development seed; bound from <c>Fleet:Seed</c> and validated at startup.</summary>
+/// <summary>Geliştirme seed'i; <c>Fleet:Seed</c> bölümünden okunur ve açılışta doğrulanır.</summary>
 internal sealed class FleetSeedOptions
 {
     public const string SectionName = "Fleet:Seed";
 
-    /// <summary>Off by default; only appsettings.Development.json turns it on (K16).</summary>
+    /// <summary>Varsayılan kapalı; yalnızca appsettings.Development.json açar (K16).</summary>
     public bool Enabled { get; set; }
 
-    /// <summary>The upper bound keeps the four-digit code suffix (<c>KDK-0001</c>) valid.</summary>
+    /// <summary>Üst sınır, dört haneli kod ekinin (<c>KDK-0001</c>) geçerli kalmasını sağlar.</summary>
     [Range(1, 9999)]
     public int VehicleCount { get; set; }
 
-    /// <summary>Printed on the vehicle before the number, e.g. <c>KDK</c> for Kadıköy.</summary>
+    /// <summary>Araca numaradan önce basılan kısım, ör. Kadıköy için <c>KDK</c>.</summary>
     [Required]
     [RegularExpression("^[A-Z]{1,8}$")]
     public string VehicleCodePrefix { get; set; } = string.Empty;
 
-    /// <summary>GBFS <c>max_range_meters</c> of the seeded vehicle type.</summary>
+    /// <summary>Seed edilen araç tipinin GBFS <c>max_range_meters</c> değeri.</summary>
     [Range(1, 1_000_000)]
     public int MaxRangeM { get; set; }
 
     /// <summary>
-    /// Until the simulator reports positions (Faz 2), the seed puts each vehicle on the map itself: it calls
-    /// <c>Vehicle.ReportLocation</c>, which makes the vehicle <c>available</c>. Integration tests turn it off to
-    /// get vehicles that are still <c>unknown</c>.
+    /// Simülatör konum bildirene kadar (Faz 2) seed her aracı haritaya kendisi koyar:
+    /// <c>Vehicle.ReportLocation</c> çağırır, bu da aracı <c>available</c> yapar. Entegrasyon testleri, hâlâ
+    /// <c>unknown</c> olan araçlar elde etmek için bunu kapatır.
     /// </summary>
     public bool PlaceVehicles { get; set; }
 
-    /// <summary>Centre of the area the vehicles are spread over (WGS84).</summary>
+    /// <summary>Araçların dağıtıldığı alanın merkezi (WGS84).</summary>
     [Range(-90.0, 90.0)]
     public double CenterLat { get; set; }
 
     [Range(-180.0, 180.0)]
     public double CenterLon { get; set; }
 
-    /// <summary>Radius of the area, in metres.</summary>
+    /// <summary>Alanın yarıçapı, metre cinsinden.</summary>
     [Range(1, 50_000)]
     public int SpreadM { get; set; }
 }

@@ -22,7 +22,7 @@ internal sealed record NearbyVehicleResponse(
 
 internal sealed record NearbyVehiclesResponse(IReadOnlyList<NearbyVehicleResponse> Vehicles);
 
-/// <summary>Answers from Redis; if Redis is unreachable, answers the same question from PostGIS.</summary>
+/// <summary>Redis'ten cevap verir; Redis'e ulaşılamazsa aynı soruyu PostGIS'ten cevaplar.</summary>
 internal sealed partial class GetNearbyVehiclesHandler(
     FleetGeoIndex geoIndex,
     PostGisNearbyVehicles postGis,

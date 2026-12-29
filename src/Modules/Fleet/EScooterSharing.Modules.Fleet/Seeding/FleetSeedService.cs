@@ -5,8 +5,8 @@ using Microsoft.Extensions.Options;
 namespace EScooterSharing.Modules.Fleet.Seeding;
 
 /// <summary>
-/// Runs <see cref="FleetSeeder"/> once while the host starts, when <see cref="FleetSeedOptions.Enabled"/> is on.
-/// Registered after the migrations, so the tables exist.
+/// <see cref="FleetSeedOptions.Enabled"/> açıkken, host başlarken <see cref="FleetSeeder"/>'ı bir kez çalıştırır.
+/// Migration'lardan sonra kaydedilir, yani tablolar hazırdır.
 /// </summary>
 internal sealed class FleetSeedService(IServiceScopeFactory scopeFactory, IOptions<FleetSeedOptions> options) : IHostedService
 {

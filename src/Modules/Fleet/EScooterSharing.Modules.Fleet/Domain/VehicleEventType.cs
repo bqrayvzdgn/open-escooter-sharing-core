@@ -1,9 +1,9 @@
 namespace EScooterSharing.Modules.Fleet.Domain;
 
 /// <summary>
-/// The MDS 2.0 <c>event_type</c> that caused a state change: the "why" next to the "what" in
-/// <c>vehicle_state_history</c>. Only the subset ARCHITECTURE.md §5 uses; stored as snake_case strings
-/// (<c>trip_start</c>) like the MDS spec spells them.
+/// Bir durum değişikliğine yol açan MDS 2.0 <c>event_type</c> değeri: <c>vehicle_state_history</c> içinde "ne"nin
+/// yanındaki "neden". Yalnızca ARCHITECTURE.md §5'in kullandığı alt küme; MDS spesifikasyonundaki yazımla
+/// snake_case string olarak saklanır (<c>trip_start</c>).
 /// </summary>
 internal enum VehicleEventType
 {

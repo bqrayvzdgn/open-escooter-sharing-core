@@ -10,10 +10,10 @@ using EScooterSharing.Modules.Fleet.Infrastructure;
 namespace EScooterSharing.Modules.Fleet;
 
 /// <summary>
-/// <see cref="IFleetAllocationApi"/> on <c>fleet.vehicle_allocations</c>. Every write goes into the caller's
-/// transaction; nothing here commits. The vehicle's MDS state follows the allocation in the same write, so the two
-/// cannot drift apart: <c>reserved</c>, <c>on_trip</c> and back to <c>available</c>, each in the state history and
-/// announced by <c>VehicleStateChanged</c>.
+/// <see cref="IFleetAllocationApi"/>'nin <c>fleet.vehicle_allocations</c> üzerindeki uygulaması. Her yazma, çağıranın
+/// transaction'ına gider; burada hiçbir şey commit edilmez. Aracın MDS durumu aynı yazmada tahsisi izler, böylece
+/// ikisi birbirinden ayrışamaz: <c>reserved</c>, <c>on_trip</c> ve tekrar <c>available</c>; her biri durum geçmişine
+/// yazılır ve <c>VehicleStateChanged</c> ile duyurulur.
 /// </summary>
 internal sealed partial class FleetAllocationApi(
     FleetDbContext db,
@@ -99,10 +99,10 @@ internal sealed partial class FleetAllocationApi(
     }
 
     /// <summary>
-    /// <c>FOR UPDATE</c>: whoever else wants this vehicle (another rider, a position report) waits until the caller's
-    /// transaction ends, so what is checked here is still true when it commits. Under PostgreSQL's default
-    /// READ COMMITTED, the queries after the lock see what the previous holder of the lock committed. Every command
-    /// takes this lock first, so two of them cannot deadlock on one vehicle.
+    /// <c>FOR UPDATE</c>: bu aracı isteyen başka herkes (başka bir sürücü, bir konum raporu) çağıranın transaction'ı
+    /// bitene kadar bekler; böylece burada kontrol edilen şey commit anında hâlâ doğrudur. PostgreSQL'in varsayılan
+    /// READ COMMITTED seviyesinde, kilitten sonraki sorgular kilidi önceki tutanın commit ettiklerini görür. Her komut
+    /// önce bu kilidi alır, bu yüzden ikisi tek bir araç üzerinde deadlock'a giremez.
     /// </summary>
     private async Task<Vehicle?> LockVehicleAsync(VehicleId vehicleId, CancellationToken cancellationToken) =>
         (await db.Vehicles
@@ -114,8 +114,8 @@ internal sealed partial class FleetAllocationApi(
         db.VehicleAllocations.SingleOrDefaultAsync(a => a.VehicleId == vehicleId && a.ReleasedAt == null, cancellationToken);
 
     /// <summary>
-    /// The allocation is the truth and must be written even if the state machine has no such step (a vehicle that lost
-    /// its connection, say): the refusal is logged and the state stays.
+    /// Asıl doğru olan tahsistir ve durum makinesinde böyle bir adım olmasa bile (ör. bağlantısı kopmuş bir araç)
+    /// yazılmalıdır: ret loglanır, durum olduğu gibi kalır.
     /// </summary>
     private void Move(Vehicle vehicle, VehicleEventType eventType, DateTimeOffset at, AllocationOwner owner)
     {
@@ -129,7 +129,7 @@ internal sealed partial class FleetAllocationApi(
     {
         await db.SaveChangesAsync(cancellationToken);
 
-        // Nothing stays tracked: the caller may still roll back, and a tracked copy would then claim what never was.
+        // Hiçbir şey takipte kalmaz: çağıran hâlâ geri alabilir; takipteki bir kopya o zaman hiç olmamış bir şeyi iddia ederdi.
         db.ChangeTracker.Clear();
     }
 

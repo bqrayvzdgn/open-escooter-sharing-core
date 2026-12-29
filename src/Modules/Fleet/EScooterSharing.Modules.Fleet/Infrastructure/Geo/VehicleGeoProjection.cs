@@ -6,13 +6,13 @@ using EScooterSharing.Modules.Fleet.Domain;
 namespace EScooterSharing.Modules.Fleet.Infrastructure.Geo;
 
 /// <summary>
-/// Copies what PostgreSQL says about vehicles into <see cref="FleetGeoIndex"/>. It always reads the current row and
-/// never trusts an event's payload, so events that arrive twice or out of order still leave Redis matching the
-/// database.
+/// PostgreSQL'in araçlar hakkında söylediğini <see cref="FleetGeoIndex"/>'e kopyalar. Her zaman güncel satırı okur,
+/// event'in içeriğine asla güvenmez; böylece iki kez ya da sırasız gelen event'ler Redis'i yine veritabanıyla
+/// eşleşir hâlde bırakır.
 /// </summary>
 internal sealed class VehicleGeoProjection(FleetDbContext db, FleetGeoIndex index, IOptions<FleetRentabilityOptions> rentability)
 {
-    /// <summary>On the map if the vehicle can be rented right now, off the map otherwise.</summary>
+    /// <summary>Araç şu an kiralanabiliyorsa haritaya koyar, değilse haritadan çıkarır.</summary>
     public async Task ProjectAsync(VehicleId vehicleId, CancellationToken cancellationToken)
     {
         var row = await db.Vehicles.AsNoTracking()
@@ -35,12 +35,12 @@ internal sealed class VehicleGeoProjection(FleetDbContext db, FleetGeoIndex inde
         }
     }
 
-    /// <summary>Rebuilds the whole index from the database.</summary>
+    /// <summary>Tüm index'i veritabanından yeniden kurar.</summary>
     public async Task<int> RebuildAsync(CancellationToken cancellationToken)
     {
         var minBatteryPct = rentability.Value.MinBatteryPct;
         var rows = await db.Vehicles.AsNoTracking()
-            // Rentability.IsOffered, as SQL.
+            // Rentability.IsOffered kuralının SQL hâli.
             .Where(v => v.State == VehicleState.Available
                 && v.ServiceStatus == ServiceStatus.InService
                 && v.IsLocked != false

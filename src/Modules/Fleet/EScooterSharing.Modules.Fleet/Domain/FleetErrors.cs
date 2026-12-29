@@ -2,7 +2,7 @@ using EScooterSharing.BuildingBlocks.Domain;
 
 namespace EScooterSharing.Modules.Fleet.Domain;
 
-/// <summary>Every business error the module can return; the code ends up in the response's <c>type</c> field.</summary>
+/// <summary>Modülün döndürebileceği tüm iş hataları; kod, cevaptaki <c>type</c> alanına yazılır.</summary>
 internal static class FleetErrors
 {
     public static readonly Error InvalidVehicleCode = Error.Validation(

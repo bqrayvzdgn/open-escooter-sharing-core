@@ -4,12 +4,12 @@ using EScooterSharing.Modules.Fleet.Contracts;
 namespace EScooterSharing.Modules.Fleet.Domain;
 
 /// <summary>
-/// One row of <c>vehicle_state_history</c>: an append-only audit of every MDS transition, the data an MDS
-/// <c>/events</c> feed is built from. Created only by <see cref="Vehicle"/>; never updated.
+/// <c>vehicle_state_history</c> tablosunun bir satırı: her MDS geçişinin yalnızca ekleme yapılan denetim kaydı;
+/// MDS <c>/events</c> akışı bu veriden kurulur. Yalnızca <see cref="Vehicle"/> oluşturur; asla güncellenmez.
 /// </summary>
 internal sealed class VehicleStateTransition : Entity<Guid>
 {
-    /// <summary>Also the width of the database column.</summary>
+    /// <summary>Aynı zamanda veritabanı sütununun genişliği.</summary>
     public const int MaxSourceLength = 64;
 
     public VehicleStateTransition(
@@ -41,9 +41,9 @@ internal sealed class VehicleStateTransition : Entity<Guid>
 
     public DateTimeOffset OccurredAt { get; private set; }
 
-    /// <summary>Who asked for the change, e.g. <c>rentals</c> or <c>telemetry</c>.</summary>
+    /// <summary>Değişikliği kimin istediği, ör. <c>rentals</c> ya da <c>telemetry</c>.</summary>
     public string Source { get; private set; }
 
-    /// <summary>The ID that ties the change to its cause, e.g. the rental or the integration event.</summary>
+    /// <summary>Değişikliği sebebine bağlayan ID, ör. kiralama ya da integration event.</summary>
     public Guid? CorrelationId { get; private set; }
 }

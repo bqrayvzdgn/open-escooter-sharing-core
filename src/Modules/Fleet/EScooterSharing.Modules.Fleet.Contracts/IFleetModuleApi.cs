@@ -2,19 +2,19 @@ using EScooterSharing.BuildingBlocks.Contracts;
 
 namespace EScooterSharing.Modules.Fleet.Contracts;
 
-/// <summary>Read-only questions other modules may ask Fleet synchronously (ARCHITECTURE.md §7.2).</summary>
+/// <summary>Diğer modüllerin Fleet'e senkron sorabileceği salt okunur sorular (ARCHITECTURE.md §7.2).</summary>
 public interface IFleetModuleApi
 {
-    /// <summary>The vehicle as Fleet knows it right now, or null if there is no such vehicle.</summary>
+    /// <summary>Aracın Fleet'in şu an bildiği hâli; böyle bir araç yoksa null.</summary>
     Task<VehicleSnapshot?> GetVehicleAsync(VehicleId id, CancellationToken cancellationToken);
 }
 
-/// <summary>A read of one vehicle. Not a promise: the state may change a moment later (§9.1).</summary>
-/// <param name="State">The MDS vehicle state in snake_case, e.g. <c>available</c>, <c>on_trip</c>.</param>
-/// <param name="IsAvailable">Rentable right now: not held, in service, locked, charged enough and at a known location.</param>
-/// <param name="LastLocation">Null until the device has reported a position.</param>
-/// <param name="IsLocked">The lock as the device last reported it; null until it has.</param>
-/// <param name="AccuracyM">GPS accuracy radius of <paramref name="LastLocation"/> in metres; null if unknown.</param>
+/// <summary>Tek bir aracın okunmuş hâli. Bir söz değil: durum bir an sonra değişebilir (§9.1).</summary>
+/// <param name="State">snake_case yazılmış MDS araç durumu, ör. <c>available</c>, <c>on_trip</c>.</param>
+/// <param name="IsAvailable">Şu an kiralanabilir: kimsede değil, hizmette, kilitli, şarjı yeterli ve konumu biliniyor.</param>
+/// <param name="LastLocation">Cihaz bir konum bildirene kadar null.</param>
+/// <param name="IsLocked">Cihazın son bildirdiği kilit durumu; bildirene kadar null.</param>
+/// <param name="AccuracyM"><paramref name="LastLocation"/> için metre cinsinden GPS doğruluk yarıçapı; bilinmiyorsa null.</param>
 public sealed record VehicleSnapshot(
     VehicleId Id,
     VehicleTypeId VehicleTypeId,

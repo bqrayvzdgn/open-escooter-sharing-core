@@ -34,10 +34,10 @@ namespace EScooterSharing.Modules.Fleet.Infrastructure.Migrations
                 table: "vehicles",
                 sql: "battery_pct BETWEEN 0 AND 100");
 
-            // The PostGIS fallback of GET /vehicles/nearby asks "which available vehicles are within N metres?".
-            // A GiST index is PostgreSQL's index for spatial data. It is built on the geography cast because
-            // ST_DWithin on geography measures in metres on the earth's surface (geometry in 4326 would measure
-            // in degrees), and it is partial: only available vehicles are ever searched.
+            // GET /vehicles/nearby'nin PostGIS yedeği "N metre içinde hangi müsait araçlar var?" diye sorar.
+            // GiST, PostgreSQL'in mekânsal veri için kullandığı index'tir. geography dönüşümü üzerine kurulur, çünkü
+            // geography üzerinde ST_DWithin yeryüzünde metre ölçer (4326'daki geometry derece
+            // ölçerdi); ayrıca kısmidir: yalnızca müsait araçlar aranır.
             migrationBuilder.Sql("""
                 CREATE INDEX ix_vehicles_available_location
                 ON fleet.vehicles USING gist ((last_location::geography))
@@ -65,7 +65,7 @@ namespace EScooterSharing.Modules.Fleet.Infrastructure.Migrations
                 schema: "fleet",
                 table: "vehicles");
 
-            // The postgis extension is deliberately left installed: it is database-wide and Zones (3.1) uses it too.
+            // postgis eklentisi bilerek kurulu bırakılır: tüm veritabanına aittir ve Zones (3.1) da kullanır.
         }
     }
 }

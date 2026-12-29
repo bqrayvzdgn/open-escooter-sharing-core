@@ -26,8 +26,8 @@ internal sealed class VehicleAllocationConfiguration : IEntityTypeConfiguration<
 
         builder.HasOne<Vehicle>().WithMany().HasForeignKey(a => a.VehicleId).OnDelete(DeleteBehavior.Restrict);
 
-        // The invariant of ADR-006, held by the database: one open allocation per vehicle. Released rows are not in
-        // the index, so they pile up as history without blocking the next rider.
+        // ADR-006'nın değişmez kuralı, veritabanı tarafından korunur: araç başına tek açık tahsis. Bırakılan satırlar
+        // index'te yer almaz, sıradaki sürücüyü engellemeden geçmiş olarak birikir.
         builder.HasIndex(a => a.VehicleId)
             .IsUnique()
             .HasFilter("released_at IS NULL")

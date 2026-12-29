@@ -3,25 +3,25 @@ using EScooterSharing.Modules.Fleet.Contracts;
 
 namespace EScooterSharing.Modules.Fleet.Domain;
 
-/// <summary>GBFS <c>form_factor</c>; only standing scooters are in scope.</summary>
+/// <summary>GBFS <c>form_factor</c>; kapsamda yalnızca ayakta kullanılan scooter'lar var.</summary>
 internal enum VehicleFormFactor
 {
     ScooterStanding,
 }
 
-/// <summary>GBFS <c>propulsion_type</c>; only electric is in scope.</summary>
+/// <summary>GBFS <c>propulsion_type</c>; kapsamda yalnızca elektrikli var.</summary>
 internal enum VehiclePropulsion
 {
     Electric,
 }
 
 /// <summary>
-/// A kind of vehicle, modelled on the GBFS <c>vehicle_types.json</c> entry. Zone rules and pricing plans apply
-/// per type, so the type is what lets "scooters may not ride in the park" be expressed.
+/// GBFS <c>vehicle_types.json</c> kaydına göre modellenen bir araç türü. Bölge kuralları ve fiyat planları tip
+/// bazında uygulanır; "scooter'lar parkta süremez" demeyi mümkün kılan şey tiptir.
 /// </summary>
 internal sealed class VehicleType : AggregateRoot<VehicleTypeId>
 {
-    /// <summary>Also the width of the database column.</summary>
+    /// <summary>Aynı zamanda veritabanı sütununun genişliği.</summary>
     public const int MaxCodeLength = 32;
 
     private VehicleType(VehicleTypeId id, string code, VehicleFormFactor formFactor, VehiclePropulsion propulsion, int maxRangeM)
@@ -39,7 +39,7 @@ internal sealed class VehicleType : AggregateRoot<VehicleTypeId>
 
     public VehiclePropulsion Propulsion { get; private set; }
 
-    /// <summary>Distance a fully charged vehicle can travel (GBFS <c>max_range_meters</c>).</summary>
+    /// <summary>Tam şarjlı bir aracın gidebileceği mesafe (GBFS <c>max_range_meters</c>).</summary>
     public int MaxRangeM { get; private set; }
 
     public static string NormalizeCode(string code)

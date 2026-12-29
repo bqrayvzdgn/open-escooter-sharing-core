@@ -3,7 +3,7 @@ using EScooterSharing.BuildingBlocks.Contracts;
 namespace EScooterSharing.Modules.Fleet.Contracts;
 
 /// <summary>
-/// Identifies a vehicle type. Zone rules (GBFS <c>vehicle_type_ids</c>) and pricing plans are keyed by it.
+/// Bir araç tipini tanımlar. Bölge kuralları (GBFS <c>vehicle_type_ids</c>) ve fiyat planları buna göre eşlenir.
 /// </summary>
 public readonly record struct VehicleTypeId(Guid Value) : IStronglyTypedId<VehicleTypeId>
 {

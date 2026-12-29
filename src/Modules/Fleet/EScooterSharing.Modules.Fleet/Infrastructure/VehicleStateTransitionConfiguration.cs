@@ -20,7 +20,7 @@ internal sealed class VehicleStateTransitionConfiguration : IEntityTypeConfigura
         builder.Property(t => t.EventType).HasConversion<SnakeCaseEnumConverter<VehicleEventType>>().IsRequired();
         builder.Property(t => t.Source).HasMaxLength(VehicleStateTransition.MaxSourceLength).IsRequired();
 
-        // "What happened to this vehicle, in order" is the only question asked of this table.
+        // Bu tabloya sorulan tek soru: "Bu araca sırasıyla ne oldu?"
         builder.HasIndex(t => new { t.VehicleId, t.OccurredAt });
     }
 }

@@ -7,8 +7,8 @@ using EScooterSharing.Modules.Fleet.Domain;
 namespace EScooterSharing.Modules.Fleet.Infrastructure;
 
 /// <summary>
-/// Turns the module-internal domain event into the public <see cref="VehicleStateChanged"/>. The enums become
-/// the same snake_case strings the database stores (<see cref="BuildingBlocks.Infrastructure.Persistence.SnakeCaseEnumConverter{TEnum}"/>).
+/// Modül içi domain event'i public <see cref="VehicleStateChanged"/> event'ine çevirir. Enum'lar, veritabanının
+/// sakladığı snake_case string'lere dönüşür (<see cref="BuildingBlocks.Infrastructure.Persistence.SnakeCaseEnumConverter{TEnum}"/>).
 /// </summary>
 internal sealed class VehicleStateChangedMapper : DomainEventMapper<VehicleStateChangedDomainEvent>
 {
